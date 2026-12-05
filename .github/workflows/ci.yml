@@ -52,3 +52,35 @@ jobs:
 
       - name: Build (dist is committed for the embedded jar)
         run: npm run build
+
+  # GitHub Packages can't re-PUT an existing version (409), even a SNAPSHOT,
+  # and GITHUB_TOKEN can't delete versions — so every green main build
+  # publishes a unique <base>-dev.<run_number> version instead.
+  publish:
+    name: maven -> GitHub Packages
+    needs: [server, ui]
+    if: github.event_name == 'push'
+    permissions:
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Publish
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BASE="$(sed -n "s/^version = '\(.*\)'/\1/p" server/build.gradle)"
+          V="${BASE%-SNAPSHOT}-dev.${GITHUB_RUN_NUMBER}"
+          echo "publishing clusterpilot:$V"
+          ./gradlew :server:publish \
+            -Pclusterpilot.publish.version="$V" \
+            -Pclusterpilot.publish.repo="${{ github.repository }}" \
+            --no-daemon
