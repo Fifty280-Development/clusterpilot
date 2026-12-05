@@ -73,7 +73,7 @@ public class ClusterConnectionManager implements DisposableBean {
 
   private static final Logger log = LoggerFactory.getLogger(ClusterConnectionManager.class);
   /** Bounded retries of the connect-path probe — see {@link #probeInitial}. */
-  private static final int CONNECT_PROBE_ATTEMPTS = 3;
+  private static final int CONNECT_PROBE_ATTEMPTS = 15;
   private static final Duration CONNECT_PROBE_DELAY = Duration.ofMillis(250);
 
   /** Map key: the principal that owns the connection plus the context name. */

@@ -321,6 +321,11 @@ class ExecServiceIT {
     if (ws != null) {
       ws.close();
     }
+    // ws.close() returns once the close is sent — the server's reaping of
+    // the session's subscriptions (and the producer release they trigger)
+    // is async. Wait for it, or the next test's subscribe can land on the
+    // dead session's bucket and never start a fresh producer.
+    await("exec sessions released", TIMEOUT, () -> execService.sessionCount() == 0);
     try {
       connections.disconnect("ctx");
     } catch (ClusterConnectionManager.UnknownConnectionException ignored) {

@@ -341,6 +341,20 @@ public class WatchHub extends TextWebSocketHandler implements DisposableBean {
       if (!session.isOpen()) {
         return;
       }
+      // Reap members whose transport already closed but whose close
+      // bookkeeping hasn't run yet: left in the bucket they would suppress
+      // the first-subscriber kickoff below, and their later removal would
+      // land on a non-empty set so their producer is never released.
+      Set<WebSocketSession> existing =
+          subscribers
+              .computeIfAbsent(subscription, k -> new ConcurrentHashMap<>())
+              .computeIfAbsent(owner, k -> ConcurrentHashMap.newKeySet());
+      for (WebSocketSession member : existing) {
+        if (!member.isOpen()) {
+          removeSubscription(member, subscription);
+        }
+      }
+      // Reaping can empty (and drop) the owner bucket — re-resolve it.
       Set<WebSocketSession> set =
           subscribers
               .computeIfAbsent(subscription, k -> new ConcurrentHashMap<>())
@@ -551,7 +565,7 @@ public class WatchHub extends TextWebSocketHandler implements DisposableBean {
   }
 
   /** Number of live subscription keys — test/diagnostic surface. */
-  int subscriptionCount() {
+  public int subscriptionCount() {
     return subscribers.size();
   }
 
