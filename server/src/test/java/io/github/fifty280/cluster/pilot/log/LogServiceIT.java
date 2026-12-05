@@ -128,6 +128,14 @@ class LogServiceIT {
     if (ws != null) {
       ws.close();
     }
+    // ws.close() returns once the close is sent — the server's reaping of
+    // the session's subscriptions (and the producer release they trigger)
+    // is async. Wait for it, or the next test's subscribe can land on the
+    // dead session's bucket and never start a fresh producer.
+    await(
+        "log sessions released",
+        Duration.ofSeconds(10),
+        () -> logService.subscriptionCount() == 0);
     adminClient.close();
     try {
       connections.disconnect("ctx");
