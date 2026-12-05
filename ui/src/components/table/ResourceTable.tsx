@@ -1,12 +1,18 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import {
+  columnFilteringFeature,
+  columnVisibilityFeature,
   createColumnHelper,
+  createFilteredRowModel,
+  createSortedRowModel,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
-  useReactTable,
+  globalFilteringFeature,
+  rowSortingFeature,
+  sortFn_basic,
+  tableFeatures,
+  useTable,
+  type ColumnDef as TableColumnDef,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -37,7 +43,17 @@ type Row = components["schemas"]["Row"];
 type ColumnDef = components["schemas"]["ColumnDef"];
 type TableModel = components["schemas"]["TableModel"];
 
-const col = createColumnHelper<Row>();
+const features = tableFeatures({
+  columnFilteringFeature,
+  globalFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  columnVisibilityFeature,
+  sortFns: { basic: sortFn_basic },
+});
+
+const col = createColumnHelper<typeof features, Row>();
 
 function cellSortValue(row: Row, key: string): string | number {
   const cell = row.cells?.[key];
@@ -76,10 +92,10 @@ export function ResourceTable({ model, kind, onRowClick }: Props) {
     [hidden],
   );
 
-  const columns = useMemo(
+  const columns = useMemo<TableColumnDef<typeof features, Row, unknown>[]>(
     () =>
       (model.columns ?? []).map((c: ColumnDef) =>
-        col.accessor((r) => cellSortValue(r, c.key ?? ""), {
+        col.accessor((r): unknown => cellSortValue(r, c.key ?? ""), {
           id: c.key ?? "",
           header: c.label ?? c.key,
           cell: (info) => {
@@ -97,20 +113,17 @@ export function ResourceTable({ model, kind, onRowClick }: Props) {
               </span>
             );
           },
-          sortingFn: "basic",
+          sortFn: "basic",
         }),
       ),
     [model.columns],
   );
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is not memoizable; upstream-known warning
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data: model.rows ?? [],
     columns,
     state: { globalFilter: filter, columnVisibility },
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     globalFilterFn: (row, _id, value) =>
       Object.values(row.original.cells ?? {}).some((c) =>
         (c?.display ?? "").toLowerCase().includes(String(value).toLowerCase()),
