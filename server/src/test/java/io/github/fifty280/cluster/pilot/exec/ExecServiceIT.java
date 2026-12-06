@@ -386,9 +386,9 @@ class ExecServiceIT {
   private String subscribe(String pod, String container) throws IOException {
     ws.send(execSubscribe("subscribe", "ctx", "ns", pod, container));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("exec");
-    return ack.get("kind").asText();
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("exec");
+    return ack.get("kind").asString();
   }
 
   private Open openForContainer(String container) {
@@ -409,7 +409,7 @@ class ExecServiceIT {
     while (System.nanoTime() < deadline) {
       JsonNode frame = ws.pollFrame(Duration.ofMillis(200));
       if (frame != null
-          && "exec".equals(frame.path("type").asText())
+          && "exec".equals(frame.path("type").asString())
           && frame.path("payload").hasNonNull("data")) {
         return frame;
       }
@@ -422,7 +422,7 @@ class ExecServiceIT {
   }
 
   private static String decode(JsonNode data) {
-    return new String(Base64.getDecoder().decode(data.asText()), StandardCharsets.UTF_8);
+    return new String(Base64.getDecoder().decode(data.asString()), StandardCharsets.UTF_8);
   }
 
   // ------------------------------------------------------------------ tests
@@ -441,12 +441,12 @@ class ExecServiceIT {
     // Remote stdout → a base64 stdout frame routed to this pod's subscriber.
     open.watch().emitStdout("hello $ ");
     JsonNode frame = nextExecData();
-    assertThat(frame.get("channel").asText()).isEqualTo("exec");
-    assertThat(frame.get("context").asText()).isEqualTo("ctx");
-    assertThat(frame.get("namespace").asText()).isEqualTo("ns");
-    assertThat(frame.get("kind").asText()).isEqualTo("p1");
+    assertThat(frame.get("channel").asString()).isEqualTo("exec");
+    assertThat(frame.get("context").asString()).isEqualTo("ctx");
+    assertThat(frame.get("namespace").asString()).isEqualTo("ns");
+    assertThat(frame.get("kind").asString()).isEqualTo("p1");
     JsonNode payload = frame.get("payload");
-    assertThat(payload.get("stream").asText()).isEqualTo("stdout");
+    assertThat(payload.get("stream").asString()).isEqualTo("stdout");
     assertThat(decode(payload.get("data"))).isEqualTo("hello $ ");
 
     // The last unsubscribe kills the exec — no leaked ExecWatch.
@@ -467,7 +467,7 @@ class ExecServiceIT {
     await("stdin written", TIMEOUT, () -> "ls -l\n".equals(open.watch().stdin.toString()));
     // …and the (stubbed) shell echo comes back as a stdout frame.
     JsonNode frame = nextExecData();
-    assertThat(frame.get("payload").get("stream").asText()).isEqualTo("stdout");
+    assertThat(frame.get("payload").get("stream").asString()).isEqualTo("stdout");
     assertThat(decode(frame.get("payload").get("data"))).isEqualTo("ls -l\n");
   }
 
@@ -520,7 +520,7 @@ class ExecServiceIT {
     WsTestClient wsB = WsTestClient.connect(port);
     try {
       wsB.send(execSubscribe("subscribe", "ctx", "ns", "p1", null));
-      assertThat(wsB.nextFrame("subscribed ack").get("type").asText())
+      assertThat(wsB.nextFrame("subscribed ack").get("type").asString())
           .isEqualTo("subscribed");
       // No second remote open — one exec feeds both sockets.
       await("still exactly one exec", Duration.ofSeconds(1),
@@ -599,19 +599,19 @@ class ExecServiceIT {
 
     open.watch().emitStderr("permission denied");
     JsonNode err = nextExecData();
-    assertThat(err.get("payload").get("stream").asText()).isEqualTo("stderr");
+    assertThat(err.get("payload").get("stream").asString()).isEqualTo("stderr");
     assertThat(decode(err.get("payload").get("data"))).isEqualTo("permission denied");
 
     open.watch().exit.complete(7);
     JsonNode exit = ws.nextFrameOfType("exec");
     long deadline = System.nanoTime() + timeout(TIMEOUT).toNanos();
-    while (!"exit".equals(exit.path("payload").path("stream").asText())) {
+    while (!"exit".equals(exit.path("payload").path("stream").asString())) {
       if (System.nanoTime() > deadline) {
         throw new AssertionError("timed out waiting for the exit frame");
       }
       exit = ws.nextFrameOfType("exec");
     }
-    assertThat(exit.get("payload").get("notice").asText()).isEqualTo("exit-code:7");
+    assertThat(exit.get("payload").get("notice").asString()).isEqualTo("exit-code:7");
   }
 
   /**
@@ -658,8 +658,8 @@ class ExecServiceIT {
     await("exit frame emitted", TIMEOUT, () -> {
       JsonNode frame = ws.pollFrame(Duration.ofMillis(200));
       return frame != null
-          && "exec".equals(frame.path("type").asText())
-          && "exit".equals(frame.path("payload").path("stream").asText());
+          && "exec".equals(frame.path("type").asString())
+          && "exit".equals(frame.path("payload").path("stream").asString());
     });
 
     ws.send(execSubscribe("unsubscribe", "ctx", "ns", "p1", null));

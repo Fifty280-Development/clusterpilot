@@ -38,8 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -55,7 +54,6 @@ import org.springframework.test.context.ActiveProfiles;
  * /api/clusters/{ctx}/namespaces/overview?namespaces=a,b} returns one DTO
  * entry per selected namespace.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class NamespaceOverviewIT {
@@ -96,7 +94,7 @@ class NamespaceOverviewIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -145,7 +143,7 @@ class NamespaceOverviewIT {
 
   private static JsonNode entry(JsonNode array, String name) {
     return StreamSupport.stream(array.spliterator(), false)
-        .filter(e -> name.equals(e.get("name").asText()))
+        .filter(e -> name.equals(e.get("name").asString()))
         .findFirst()
         .orElse(null);
   }
@@ -336,30 +334,30 @@ class NamespaceOverviewIT {
             "ns-fix", "ns-fix",
             entry -> entry.get("counts").get("secrets").asLong() == 1);
 
-    assertThat(e.get("context").asText()).isEqualTo("ctx");
-    assertThat(e.get("name").asText()).isEqualTo("ns-fix");
-    assertThat(e.get("status").asText()).isEqualTo("Active");
-    assertThat(e.get("createdAt").asText()).isNotBlank();
-    assertThat(e.get("labels").get("team").asText()).isEqualTo("a");
-    assertThat(e.get("annotations").get("owner").asText()).isEqualTo("platform");
+    assertThat(e.get("context").asString()).isEqualTo("ctx");
+    assertThat(e.get("name").asString()).isEqualTo("ns-fix");
+    assertThat(e.get("status").asString()).isEqualTo("Active");
+    assertThat(e.get("createdAt").asString()).isNotBlank();
+    assertThat(e.get("labels").get("team").asString()).isEqualTo("a");
+    assertThat(e.get("annotations").get("owner").asString()).isEqualTo("platform");
 
     // quota used-vs-limit — one row per (quota, resource)
     JsonNode cpu =
         StreamSupport.stream(e.get("quotas").spliterator(), false)
-            .filter(q -> "cpu".equals(q.get("resource").asText()))
+            .filter(q -> "cpu".equals(q.get("resource").asString()))
             .findFirst()
             .orElseThrow(() -> new AssertionError("no cpu quota row in " + e));
-    assertThat(cpu.get("quota").asText()).isEqualTo("quota");
-    assertThat(cpu.get("used").asText()).isEqualTo("500m");
-    assertThat(cpu.get("hard").asText()).isEqualTo("2");
+    assertThat(cpu.get("quota").asString()).isEqualTo("quota");
+    assertThat(cpu.get("used").asString()).isEqualTo("500m");
+    assertThat(cpu.get("hard").asString()).isEqualTo("2");
 
     // limit-range summary
     JsonNode lr = e.get("limitRanges").get(0);
-    assertThat(lr.get("limitRange").asText()).isEqualTo("limits");
-    assertThat(lr.get("type").asText()).isEqualTo("Container");
-    assertThat(lr.get("max").get("memory").asText()).isEqualTo("1Gi");
-    assertThat(lr.get("defaultLimit").get("cpu").asText()).isEqualTo("200m");
-    assertThat(lr.get("defaultRequest").get("cpu").asText()).isEqualTo("100m");
+    assertThat(lr.get("limitRange").asString()).isEqualTo("limits");
+    assertThat(lr.get("type").asString()).isEqualTo("Container");
+    assertThat(lr.get("max").get("memory").asString()).isEqualTo("1Gi");
+    assertThat(lr.get("defaultLimit").get("cpu").asString()).isEqualTo("200m");
+    assertThat(lr.get("defaultRequest").get("cpu").asString()).isEqualTo("100m");
 
     // PVC status counts
     assertThat(e.get("pvcCounts").get("bound").asLong()).isEqualTo(1);
@@ -393,16 +391,16 @@ class NamespaceOverviewIT {
         });
 
     assertThat(body[0]).hasSize(2);
-    assertThat(entry(body[0], "ns-one").get("context").asText()).isEqualTo("ctx");
-    assertThat(entry(body[0], "ns-two").get("status").asText()).isEqualTo("Active");
+    assertThat(entry(body[0], "ns-one").get("context").asString()).isEqualTo("ctx");
+    assertThat(entry(body[0], "ns-two").get("status").asString()).isEqualTo("Active");
   }
 
   @Test
   void unknown_namespace_yields_not_found_entry() {
     JsonNode e = entryAwaiting("ghost-ns", "ghost-ns", entry -> true);
-    assertThat(e.get("name").asText()).isEqualTo("ghost-ns");
-    assertThat(e.get("context").asText()).isEqualTo("ctx");
-    assertThat(e.get("status").asText()).isEqualTo("NotFound");
+    assertThat(e.get("name").asString()).isEqualTo("ghost-ns");
+    assertThat(e.get("context").asString()).isEqualTo("ctx");
+    assertThat(e.get("status").asString()).isEqualTo("NotFound");
     assertThat(e.get("counts").get("services").asLong()).isZero();
   }
 

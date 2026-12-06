@@ -29,8 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -90,7 +89,6 @@ import org.springframework.util.MultiValueMap;
  * certificate/key stanzas so every response body can be scanned for
  * credential material.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class Phase4MutationPolicyIT {
@@ -131,7 +129,7 @@ class Phase4MutationPolicyIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
 
   @BeforeEach
@@ -328,7 +326,7 @@ class Phase4MutationPolicyIT {
             null,
             String.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    String grant = MAPPER.readTree(response.getBody()).get("grant").asText();
+    String grant = MAPPER.readTree(response.getBody()).get("grant").asString();
     assertThat(grant).isNotBlank();
     return grant;
   }
@@ -367,10 +365,10 @@ class Phase4MutationPolicyIT {
       ResponseEntity<String> response, String context, String code) throws Exception {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     JsonNode body = MAPPER.readTree(response.getBody());
-    assertThat(body.get("error").asText()).isEqualTo("mutation_denied");
-    assertThat(body.get("code").asText()).isEqualTo(code);
-    assertThat(body.get("context").asText()).isEqualTo(context);
-    assertThat(body.get("protection").asText())
+    assertThat(body.get("error").asString()).isEqualTo("mutation_denied");
+    assertThat(body.get("code").asString()).isEqualTo(code);
+    assertThat(body.get("context").asString()).isEqualTo(context);
+    assertThat(body.get("protection").asString())
         .isEqualTo("read_only".equals(code) ? "READ_ONLY" : "PROTECTED");
   }
 
@@ -511,14 +509,14 @@ class Phase4MutationPolicyIT {
     assertThat(contexts.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode merged = null;
     for (JsonNode node : MAPPER.readTree(contexts.getBody())) {
-      if ("merged-ctx".equals(node.get("name").asText())) {
+      if ("merged-ctx".equals(node.get("name").asString())) {
         merged = node;
       }
     }
     assertThat(merged)
         .as("the saved context merges into the credential listing")
         .isNotNull();
-    assertThat(merged.get("savedEntry").asText()).isEqualTo("merge");
+    assertThat(merged.get("savedEntry").asString()).isEqualTo("merge");
     // clusterServer is advertised by design (it names where the context
     // points) — only credential fields are forbidden here.
     assertNoCredentialFields("contexts listing", contexts.getBody());
@@ -526,7 +524,7 @@ class Phase4MutationPolicyIT {
     JsonNode conns = MAPPER.readTree(connectionsList().getBody());
     assertThat(conns).hasSize(3);
     for (JsonNode conn : conns) {
-      assertThat(conn.get("context").asText()).isIn(CONTEXTS);
+      assertThat(conn.get("context").asString()).isIn(CONTEXTS);
     }
   }
 
@@ -556,7 +554,7 @@ class Phase4MutationPolicyIT {
     assertThat(conns).hasSize(4);
     boolean keepAlive = false;
     for (JsonNode conn : conns) {
-      if ("keep-ctx".equals(conn.get("context").asText())) {
+      if ("keep-ctx".equals(conn.get("context").asString())) {
         keepAlive = true;
       }
     }

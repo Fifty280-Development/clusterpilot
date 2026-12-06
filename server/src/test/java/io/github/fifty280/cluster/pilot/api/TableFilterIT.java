@@ -30,8 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -51,7 +50,6 @@ import org.springframework.test.context.ActiveProfiles;
  *   <li>{@code db-1} — labeled {@code app=db}, unowned.
  * </ul>
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class TableFilterIT {
@@ -133,7 +131,7 @@ class TableFilterIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   @BeforeEach
   void connectCluster() {
@@ -185,7 +183,7 @@ class TableFilterIT {
 
   private static Set<String> rowNames(JsonNode model) {
     return StreamSupport.stream(model.get("rows").spliterator(), false)
-        .map(r -> r.get("name").asText())
+        .map(r -> r.get("name").asString())
         .collect(Collectors.toSet());
   }
 
@@ -232,7 +230,7 @@ class TableFilterIT {
   void owner_with_no_match_returns_empty_table() {
     JsonNode model = table("owner=none");
     assertThat(model.get("rows")).isEmpty();
-    assertThat(model.get("kind").asText()).isEqualTo("pods");
+    assertThat(model.get("kind").asString()).isEqualTo("pods");
   }
 
   @Test

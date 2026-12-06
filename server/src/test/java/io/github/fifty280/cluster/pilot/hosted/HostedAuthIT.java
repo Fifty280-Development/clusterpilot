@@ -17,8 +17,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -41,7 +40,6 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
  * and just enough of the authorization-code flow to exercise a real login
  * round-trip — no test-only backdoors in the security chain.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class HostedAuthIT {
@@ -79,7 +77,7 @@ class HostedAuthIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
 
   private String api(String path) {
     return "http://127.0.0.1:" + port + path;
@@ -122,7 +120,7 @@ class HostedAuthIT {
     assertThat(me.statusCode()).isEqualTo(200);
     JsonNode body = MAPPER.readTree(me.body());
     assertThat(body.get("authenticated").asBoolean()).isTrue();
-    assertThat(body.get("name").asText()).isEqualTo(MockOidcServer.USER_SUB);
+    assertThat(body.get("name").asString()).isEqualTo(MockOidcServer.USER_SUB);
   }
 
   @Test
@@ -168,7 +166,7 @@ class HostedAuthIT {
         .isEqualTo(200);
     JsonNode body = MAPPER.readTree(me.body());
     assertThat(body.get("authenticated").asBoolean()).isTrue();
-    assertThat(body.get("name").asText()).isEqualTo(MockOidcServer.USER_SUB);
+    assertThat(body.get("name").asString()).isEqualTo(MockOidcServer.USER_SUB);
   }
 
   @Test

@@ -30,8 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -90,7 +89,6 @@ import org.springframework.util.MultiValueMap;
  * kubeconfig's user token embeds a {@code MARKER-…} canary so every
  * response body can be scanned for leaks.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class Phase6EndpointScopingIT {
@@ -146,7 +144,7 @@ class Phase6EndpointScopingIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
   @Autowired VisibleContextCache visibleContexts;
 
@@ -315,7 +313,7 @@ class Phase6EndpointScopingIT {
 
   private static Set<String> rowNames(String body) throws Exception {
     return StreamSupport.stream(MAPPER.readTree(body).get("rows").spliterator(), false)
-        .map(r -> r.get("name").asText())
+        .map(r -> r.get("name").asString())
         .collect(Collectors.toSet());
   }
 
@@ -384,8 +382,8 @@ class Phase6EndpointScopingIT {
     ResponseEntity<String> bySelector = table(a, CTX, "selector=app=web");
     assertThat(bySelector.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode model = MAPPER.readTree(bySelector.getBody());
-    assertThat(model.get("context").asText()).isEqualTo(CTX);
-    assertThat(model.get("kind").asText()).isEqualTo("pods");
+    assertThat(model.get("context").asString()).isEqualTo(CTX);
+    assertThat(model.get("kind").asString()).isEqualTo("pods");
     assertThat(rowNames(bySelector.getBody()))
         .containsExactlyInAnyOrder("web-1", "web-2");
     assertNoCredentialMaterial("A's selector-filtered table", bySelector.getBody());

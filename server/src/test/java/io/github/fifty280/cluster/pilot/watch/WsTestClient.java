@@ -109,7 +109,7 @@ public final class WsTestClient {
     long deadline = System.nanoTime() + timeout(Duration.ofSeconds(10)).toNanos();
     while (System.nanoTime() < deadline) {
       JsonNode frame = pollFrame(Duration.ofMillis(200));
-      if (frame != null && type.equals(frame.path("type").asText())) {
+      if (frame != null && type.equals(frame.path("type").asString())) {
         return frame;
       }
     }

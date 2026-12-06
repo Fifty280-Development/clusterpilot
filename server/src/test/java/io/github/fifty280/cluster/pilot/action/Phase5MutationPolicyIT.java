@@ -42,8 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -112,7 +111,6 @@ import org.springframework.test.context.DynamicPropertySource;
  * {@code clusterpilot.prometheus.urls.promext} override — the external-endpoint
  * leg.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class Phase5MutationPolicyIT {
@@ -247,7 +245,7 @@ class Phase5MutationPolicyIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
 
   @BeforeEach
@@ -463,7 +461,7 @@ class Phase5MutationPolicyIT {
             null,
             String.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    String grant = MAPPER.readTree(response.getBody()).get("grant").asText();
+    String grant = MAPPER.readTree(response.getBody()).get("grant").asString();
     assertThat(grant).isNotBlank();
     return grant;
   }
@@ -541,8 +539,8 @@ class Phase5MutationPolicyIT {
                 kind, ctx, response.getBody())
             .isEqualTo(HttpStatus.OK);
         JsonNode report = MAPPER.readTree(response.getBody());
-        assertThat(report.get("context").asText()).isEqualTo(ctx);
-        assertThat(report.get("kind").asText()).isEqualTo(kind);
+        assertThat(report.get("context").asString()).isEqualTo(ctx);
+        assertThat(report.get("kind").asString()).isEqualTo(kind);
         assertThat(report.has("available")).isTrue();
         assertNoCredentialMaterial("metrics/" + kind + " on " + ctx, response.getBody());
       }
@@ -639,7 +637,7 @@ class Phase5MutationPolicyIT {
     assertThat(podReport.get("available").asBoolean()).isTrue();
     JsonNode webProm = null;
     for (JsonNode item : podReport.get("items")) {
-      if ("web-prom".equals(item.get("name").asText())) {
+      if ("web-prom".equals(item.get("name").asString())) {
         webProm = item;
       }
     }

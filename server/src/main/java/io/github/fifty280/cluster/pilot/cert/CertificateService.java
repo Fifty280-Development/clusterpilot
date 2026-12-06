@@ -227,8 +227,8 @@ public class CertificateService {
       if (body != null && !body.isBlank()) {
         JsonNode parsed = JSON.readTree(body);
         JsonNode message = parsed.get("message");
-        if (message != null && message.isTextual()) {
-          return message.asText();
+        if (message != null && message.isString()) {
+          return message.asString();
         }
       }
     } catch (Exception ignored) {

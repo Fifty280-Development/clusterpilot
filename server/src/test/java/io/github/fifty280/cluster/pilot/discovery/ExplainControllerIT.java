@@ -35,8 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -57,7 +56,6 @@ import org.springframework.test.context.ActiveProfiles;
  * asserted: 200 trees, path drilling, and the 404 matrix for unknown
  * context/kind/path.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 @Import(ExplainControllerIT.TestBeans.class)
@@ -111,7 +109,7 @@ class ExplainControllerIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
   @Autowired KindRegistry registry;
 
@@ -159,9 +157,9 @@ class ExplainControllerIT {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode root = response.getBody();
-    assertThat(root.path("name").asText()).isEqualTo("Pod");
-    assertThat(root.path("type").asText()).isEqualTo("Object");
-    assertThat(root.path("description").asText())
+    assertThat(root.path("name").asString()).isEqualTo("Pod");
+    assertThat(root.path("type").asString()).isEqualTo("Object");
+    assertThat(root.path("description").asString())
         .isEqualTo("Pod is a collection of containers that can run on a host.");
     assertThat(fieldNames(root))
         .contains("apiVersion", "kind", "metadata", "spec", "status");
@@ -174,7 +172,7 @@ class ExplainControllerIT {
           restTemplate.getForEntity(
               url("/api/clusters/ctx/explain/" + spelling), JsonNode.class);
       assertThat(response.getStatusCode()).as("explain " + spelling).isEqualTo(HttpStatus.OK);
-      assertThat(response.getBody().path("name").asText()).isEqualTo("Pod");
+      assertThat(response.getBody().path("name").asString()).isEqualTo("Pod");
     }
   }
 
@@ -186,16 +184,16 @@ class ExplainControllerIT {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode node = response.getBody();
-    assertThat(node.path("name").asText()).isEqualTo("containers");
-    assertThat(node.path("type").asText()).isEqualTo("[]Object");
+    assertThat(node.path("name").asString()).isEqualTo("containers");
+    assertThat(node.path("type").asString()).isEqualTo("[]Object");
     assertThat(fieldNames(node)).contains("name", "image");
     // deeper drilling
     ResponseEntity<JsonNode> image =
         restTemplate.getForEntity(
             url("/api/clusters/ctx/explain/pods?path=spec.containers.image"), JsonNode.class);
     assertThat(image.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(image.getBody().path("name").asText()).isEqualTo("image");
-    assertThat(image.getBody().path("type").asText()).isEqualTo("string");
+    assertThat(image.getBody().path("name").asString()).isEqualTo("image");
+    assertThat(image.getBody().path("type").asString()).isEqualTo("string");
   }
 
   @Test
@@ -205,8 +203,8 @@ class ExplainControllerIT {
             url("/api/clusters/ctx/explain/widgets.example.com"), JsonNode.class);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(response.getBody().path("name").asText()).isEqualTo("Widget");
-    assertThat(response.getBody().path("description").asText())
+    assertThat(response.getBody().path("name").asString()).isEqualTo("Widget");
+    assertThat(response.getBody().path("description").asString())
         .isEqualTo("Widget is an example custom resource.");
   }
 
@@ -245,7 +243,7 @@ class ExplainControllerIT {
 
   private static List<String> fieldNames(JsonNode node) {
     return StreamSupport.stream(node.path("fields").spliterator(), false)
-        .map(f -> f.path("name").asText())
+        .map(f -> f.path("name").asString())
         .toList();
   }
 

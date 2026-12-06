@@ -24,8 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -42,7 +41,6 @@ import org.springframework.test.context.ActiveProfiles;
  * is global, so a CRD found only on another context's cluster must not leak
  * into this picker's list (FIX-review-crd-list-watch minor-1).
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class KindsControllerIT {
@@ -78,7 +76,7 @@ class KindsControllerIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
   @Autowired KindRegistry registry;
   @Autowired io.github.fifty280.cluster.pilot.cluster.ClusterConnectionManager connections;
 
@@ -125,7 +123,7 @@ class KindsControllerIT {
 
   private static Optional<JsonNode> kindEntry(JsonNode kinds, String kind) {
     return StreamSupport.stream(kinds.spliterator(), false)
-        .filter(k -> kind.equals(k.get("kind").asText()))
+        .filter(k -> kind.equals(k.get("kind").asString()))
         .findFirst();
   }
 
@@ -135,7 +133,7 @@ class KindsControllerIT {
 
     // Static kinds are always present.
     JsonNode pods = kindEntry(kinds, "pods").orElseThrow();
-    assertThat(pods.get("kindName").asText()).isEqualTo("Pod");
+    assertThat(pods.get("kindName").asString()).isEqualTo("Pod");
     assertThat(pods.get("namespaced").asBoolean()).isTrue();
     assertThat(pods.get("columns").isArray()).isTrue();
 
@@ -158,12 +156,12 @@ class KindsControllerIT {
     JsonNode widgets =
         kindEntry(afterRegister, "widgets.example.com")
             .orElseThrow(() -> new AssertionError("no widgets.example.com in " + afterRegister));
-    assertThat(widgets.get("kindName").asText()).isEqualTo("Widget");
+    assertThat(widgets.get("kindName").asString()).isEqualTo("Widget");
     assertThat(widgets.get("namespaced").asBoolean()).isTrue();
     // The picker's column model — framing + additionalPrinterColumns.
     assertThat(
             StreamSupport.stream(widgets.get("columns").spliterator(), false)
-                .map(c -> c.get("key").asText())
+                .map(c -> c.get("key").asString())
                 .toList())
         .containsExactly("kind", "name", "namespace", "replicas", "phase", "ready", "since", "age");
 

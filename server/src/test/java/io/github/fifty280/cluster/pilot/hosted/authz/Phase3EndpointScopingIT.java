@@ -38,8 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -85,7 +84,6 @@ import org.springframework.util.MultiValueMap;
  * flat 404 regardless. See the divergence note in {@code
  * Phase3MutationPolicyIT}'s javadoc.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class Phase3EndpointScopingIT {
@@ -160,7 +158,7 @@ class Phase3EndpointScopingIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
   @Autowired VisibleContextCache visibleContexts;
   @Autowired ClusterConnectionManager connections;
@@ -269,7 +267,7 @@ class Phase3EndpointScopingIT {
     ResponseEntity<String> response =
         request(headers, HttpMethod.POST, "/api/clusters/" + context + "/unlock", null);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    String grant = MAPPER.readTree(response.getBody()).get("grant").asText();
+    String grant = MAPPER.readTree(response.getBody()).get("grant").asString();
     assertThat(grant).isNotBlank();
     return grant;
   }
@@ -370,13 +368,13 @@ class Phase3EndpointScopingIT {
 
   private static void assertSubscribed(WsTestClient ws, String description) {
     JsonNode ack = ws.nextFrame(description);
-    assertThat(ack.path("type").asText()).as("%s", description).isEqualTo("subscribed");
-    assertThat(ack.path("channel").asText()).isEqualTo("logs");
+    assertThat(ack.path("type").asString()).as("%s", description).isEqualTo("subscribed");
+    assertThat(ack.path("channel").asString()).isEqualTo("logs");
   }
 
   private static JsonNode assertDenied(WsTestClient ws, String description) {
     JsonNode denial = ws.nextFrame(description);
-    assertThat(denial.path("type").asText())
+    assertThat(denial.path("type").asString())
         .as("%s — denial must be an error frame, never subscribed", description)
         .isEqualTo("error");
     return denial;
@@ -602,7 +600,7 @@ class Phase3EndpointScopingIT {
     // No grant → denied; the denial names the code and the grant carrier.
     wsA.send(subscribeLogs("a-ctx", workload));
     JsonNode denial = assertDenied(wsA, "workload subscribe without grant on protected ctx");
-    assertThat(denial.at("/payload/message").asText())
+    assertThat(denial.at("/payload/message").asString())
         .contains("logs denied")
         .contains("locked")
         .contains("params.grant");
@@ -640,7 +638,7 @@ class Phase3EndpointScopingIT {
 
     wsA.send(subscribeLogs("a-ro", Map.of("source", "deployments", "name", "web")));
     JsonNode denial = assertDenied(wsA, "workload subscribe on read-only ctx");
-    assertThat(denial.at("/payload/message").asText())
+    assertThat(denial.at("/payload/message").asString())
         .contains("logs denied")
         .contains("read_only");
 

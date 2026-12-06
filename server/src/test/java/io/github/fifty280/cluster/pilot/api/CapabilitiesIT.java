@@ -14,8 +14,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +29,6 @@ import org.springframework.test.context.DynamicPropertySource;
  * under {@code /api/clusters/**} — it describes the server, not a connection,
  * so neither the mutation interceptor nor hosted context scoping applies.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class CapabilitiesIT {
@@ -39,7 +37,7 @@ class CapabilitiesIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
 
   @Test
   void localMode_reportsPortForwardingAvailable() throws Exception {
@@ -49,7 +47,7 @@ class CapabilitiesIT {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode body = MAPPER.readTree(response.getBody());
-    assertThat(body.get("mode").asText()).isEqualTo("local");
+    assertThat(body.get("mode").asString()).isEqualTo("local");
     assertThat(body.get("features").get("portForwarding").asBoolean()).isTrue();
   }
 }
@@ -61,7 +59,6 @@ class CapabilitiesIT {
  * reports {@code mode:'hosted'} with port-forwarding unavailable to an
  * authenticated principal.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class HostedCapabilitiesIT {
@@ -99,7 +96,7 @@ class HostedCapabilitiesIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
 
   private String api(String path) {
     return "http://127.0.0.1:" + port + path;
@@ -123,7 +120,7 @@ class HostedCapabilitiesIT {
 
     assertThat(response.statusCode()).isEqualTo(200);
     JsonNode body = MAPPER.readTree(response.body());
-    assertThat(body.get("mode").asText()).isEqualTo("hosted");
+    assertThat(body.get("mode").asString()).isEqualTo("hosted");
     assertThat(body.get("features").get("portForwarding").asBoolean()).isFalse();
   }
 }

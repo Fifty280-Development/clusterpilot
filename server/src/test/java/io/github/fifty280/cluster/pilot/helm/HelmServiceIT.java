@@ -150,8 +150,8 @@ class HelmServiceIT {
     assertThat(detail.release().revision()).isEqualTo(2);
     // Merged values = chart defaults with the user-supplied overrides applied.
     JsonNode values = readYaml(detail.values());
-    assertThat(values.at("/image/tag").asText()).isEqualTo("2.0");
-    assertThat(values.at("/image/pullPolicy").asText()).isEqualTo("Always");
+    assertThat(values.at("/image/tag").asString()).isEqualTo("2.0");
+    assertThat(values.at("/image/pullPolicy").asString()).isEqualTo("Always");
     assertThat(values.at("/service/port").asInt()).isEqualTo(80);
     assertThat(detail.manifest()).isEqualTo("manifest-v2");
     assertThat(detail.history()).hasSize(2);
@@ -297,7 +297,7 @@ class HelmServiceIT {
 
     JsonNode values = readYaml(service.detail("ctx", "apps", "wordpress").values());
 
-    assertThat(values.at("/image/tag").asText()).isEqualTo("1.0");
+    assertThat(values.at("/image/tag").asString()).isEqualTo("1.0");
     assertThat(values.has("service")).isFalse();
   }
 

@@ -18,8 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -52,7 +51,6 @@ import org.springframework.util.MultiValueMap;
  *       permitted to one shared cluster by subject only.
  * </ul>
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class HostedSavedKubeconfigsIT {
@@ -122,7 +120,7 @@ class HostedSavedKubeconfigsIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
 
   @Autowired JdbcTemplate jdbc;
 
@@ -209,7 +207,7 @@ class HostedSavedKubeconfigsIT {
 
   private static JsonNode entryNamed(JsonNode entries, String name) {
     for (JsonNode entry : entries) {
-      if (name.equals(entry.get("name").asText())) {
+      if (name.equals(entry.get("name").asString())) {
         return entry;
       }
     }
@@ -219,7 +217,7 @@ class HostedSavedKubeconfigsIT {
   private static Set<String> names(JsonNode entries) {
     Set<String> out = new LinkedHashSet<>();
     for (JsonNode entry : entries) {
-      out.add(entry.get("name").asText());
+      out.add(entry.get("name").asString());
     }
     return out;
   }
@@ -235,7 +233,7 @@ class HostedSavedKubeconfigsIT {
   private static Set<String> contextsOf(JsonNode entry) {
     Set<String> out = new LinkedHashSet<>();
     for (JsonNode context : entry.get("contexts")) {
-      out.add(context.asText());
+      out.add(context.asString());
     }
     return out;
   }
@@ -261,18 +259,18 @@ class HostedSavedKubeconfigsIT {
         .containsExactlyInAnyOrder("a-personal", "shared-a", "shared-x");
 
     JsonNode personal = entryNamed(entries, "a-personal");
-    assertThat(personal.get("source").asText()).isEqualTo("private");
-    assertThat(personal.get("addedAt").asText()).isNotBlank();
+    assertThat(personal.get("source").asString()).isEqualTo("private");
+    assertThat(personal.get("addedAt").asString()).isNotBlank();
     assertThat(contextsOf(personal))
         .containsExactlyInAnyOrder("a-vault-ctx", "a-vault-ctx-second");
 
     JsonNode shared = entryNamed(entries, "shared-a");
-    assertThat(shared.get("source").asText()).isEqualTo("shared");
-    assertThat(shared.get("addedAt").asText()).isNotBlank();
+    assertThat(shared.get("source").asString()).isEqualTo("shared");
+    assertThat(shared.get("addedAt").asString()).isNotBlank();
     assertThat(contextsOf(shared))
         .containsExactlyInAnyOrder("shared-a-ctx", "shared-a-ctx-second");
 
-    assertThat(entryNamed(entries, "shared-x").get("source").asText()).isEqualTo("shared");
+    assertThat(entryNamed(entries, "shared-x").get("source").asString()).isEqualTo("shared");
   }
 
   @Test
@@ -288,8 +286,8 @@ class HostedSavedKubeconfigsIT {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode entries = MAPPER.readTree(response.getBody());
     assertThat(names(entries)).containsExactlyInAnyOrder("b-personal", "shared-b");
-    assertThat(entryNamed(entries, "b-personal").get("source").asText()).isEqualTo("private");
-    assertThat(entryNamed(entries, "shared-b").get("source").asText()).isEqualTo("shared");
+    assertThat(entryNamed(entries, "b-personal").get("source").asString()).isEqualTo("private");
+    assertThat(entryNamed(entries, "shared-b").get("source").asString()).isEqualTo("shared");
 
     assertThat(response.getBody())
         .as("A's vault entry and the excluded shared cluster must not leak")
@@ -310,7 +308,7 @@ class HostedSavedKubeconfigsIT {
     for (JsonNode entry : entries) {
       assertThat(fieldNames(entry))
           .containsExactlyInAnyOrder("name", "source", "addedAt", "contexts");
-      assertThat(entry.get("source").asText()).isIn("private", "shared");
+      assertThat(entry.get("source").asString()).isIn("private", "shared");
     }
 
     assertThat(response.getBody())
@@ -336,7 +334,7 @@ class HostedSavedKubeconfigsIT {
     // whose policy permits nobody.
     assertThat(names(entries)).containsExactlyInAnyOrder("shared-a", "shared-none");
     for (JsonNode entry : entries) {
-      assertThat(entry.get("source").asText()).isEqualTo("shared");
+      assertThat(entry.get("source").asString()).isEqualTo("shared");
     }
   }
 

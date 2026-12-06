@@ -12,8 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -40,7 +39,6 @@ import org.springframework.test.context.DynamicPropertySource;
  * unmapped/unavailable, never a 500 ({@code HostedPortForwardAbsentIT}
  * precedent for the cluster-scoped routes).
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class HostedSavedPortForwardsIT {
@@ -75,7 +73,7 @@ class HostedSavedPortForwardsIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
 
   @BeforeEach
@@ -150,11 +148,11 @@ class HostedSavedPortForwardsIT {
     ResponseEntity<JsonNode> created = save(USER_A, configBody("web"));
     assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(created.getBody()).isNotNull();
-    assertThat(created.getBody().get("name").asText()).isEqualTo("web");
-    assertThat(created.getBody().get("kind").asText()).isEqualTo("service");
+    assertThat(created.getBody().get("name").asString()).isEqualTo("web");
+    assertThat(created.getBody().get("kind").asString()).isEqualTo("service");
 
     assertThat(list(USER_A).getBody()).hasSize(1);
-    assertThat(list(USER_A).getBody().get(0).get("name").asText()).isEqualTo("web");
+    assertThat(list(USER_A).getBody().get(0).get("name").asString()).isEqualTo("web");
     assertThat(get(USER_A, "web").getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(delete(USER_A, "web").getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     assertThat(get(USER_A, "web").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);

@@ -206,7 +206,7 @@ public class ResourceDetailService {
 
   private static String text(JsonNode n, String field) {
     JsonNode v = n.get(field);
-    return v != null && v.isTextual() ? v.asText() : null;
+    return v != null && v.isString() ? v.asString() : null;
   }
 
   private static boolean matches(HasMetadata resource, String namespace, String name) {

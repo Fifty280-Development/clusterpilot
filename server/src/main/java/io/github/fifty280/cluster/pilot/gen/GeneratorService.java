@@ -402,8 +402,8 @@ public class GeneratorService {
           .properties()
           .forEach(
               e -> {
-                if (e.getValue().isTextual()) {
-                  selector.put(e.getKey(), e.getValue().asText());
+                if (e.getValue().isString()) {
+                  selector.put(e.getKey(), e.getValue().asString());
                 }
               });
     }

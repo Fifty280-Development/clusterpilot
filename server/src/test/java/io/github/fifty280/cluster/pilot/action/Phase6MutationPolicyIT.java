@@ -36,8 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -96,7 +95,6 @@ import org.springframework.test.context.DynamicPropertySource;
  * and owned by uid {@code owner-p6}; {@code db-1} labeled {@code app=db},
  * unowned.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class Phase6MutationPolicyIT {
@@ -146,7 +144,7 @@ class Phase6MutationPolicyIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
 
   @BeforeEach
@@ -286,7 +284,7 @@ class Phase6MutationPolicyIT {
             null,
             String.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    String grant = MAPPER.readTree(response.getBody()).get("grant").asText();
+    String grant = MAPPER.readTree(response.getBody()).get("grant").asString();
     assertThat(grant).isNotBlank();
     return grant;
   }
@@ -308,7 +306,7 @@ class Phase6MutationPolicyIT {
 
   private static Set<String> rowNames(String body) throws Exception {
     return StreamSupport.stream(MAPPER.readTree(body).get("rows").spliterator(), false)
-        .map(r -> r.get("name").asText())
+        .map(r -> r.get("name").asString())
         .collect(Collectors.toSet());
   }
 
@@ -375,8 +373,8 @@ class Phase6MutationPolicyIT {
               ctx, bySelector.getBody())
           .isEqualTo(HttpStatus.OK);
       JsonNode model = MAPPER.readTree(bySelector.getBody());
-      assertThat(model.get("context").asText()).isEqualTo(ctx);
-      assertThat(model.get("kind").asText()).isEqualTo("pods");
+      assertThat(model.get("context").asString()).isEqualTo(ctx);
+      assertThat(model.get("kind").asString()).isEqualTo("pods");
       assertThat(rowNames(bySelector.getBody()))
           .as("selector=app=web filters to the two owned web pods on %s", ctx)
           .containsExactlyInAnyOrder("web-1", "web-2");

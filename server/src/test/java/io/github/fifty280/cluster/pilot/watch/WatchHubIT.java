@@ -191,10 +191,10 @@ class WatchHubIT {
       throws IOException {
     ws.send(subscription("subscribe", "resources", context, namespace, kind));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("resources");
-    assertThat(ack.get("context").asText()).isEqualTo(context);
-    assertThat(ack.get("kind").asText()).isEqualTo(kind);
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("resources");
+    assertThat(ack.get("context").asString()).isEqualTo(context);
+    assertThat(ack.get("kind").asString()).isEqualTo(kind);
   }
 
   private static String subscription(
@@ -222,16 +222,16 @@ class WatchHubIT {
         .create();
 
     JsonNode frame = ws.nextFrameOfType("resource-delta");
-    assertThat(frame.get("channel").asText()).isEqualTo("resources");
-    assertThat(frame.get("context").asText()).isEqualTo("ctx");
-    assertThat(frame.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(frame.get("kind").asText()).isEqualTo("configmaps");
+    assertThat(frame.get("channel").asString()).isEqualTo("resources");
+    assertThat(frame.get("context").asString()).isEqualTo("ctx");
+    assertThat(frame.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(frame.get("kind").asString()).isEqualTo("configmaps");
 
     JsonNode payload = frame.get("payload");
-    assertThat(payload.get("action").asText()).isEqualTo("add");
-    assertThat(payload.get("name").asText()).isEqualTo("settings");
-    assertThat(payload.get("uid").asText()).isNotBlank();
-    assertThat(payload.get("resource").get("metadata").get("name").asText())
+    assertThat(payload.get("action").asString()).isEqualTo("add");
+    assertThat(payload.get("name").asString()).isEqualTo("settings");
+    assertThat(payload.get("uid").asString()).isNotBlank();
+    assertThat(payload.get("resource").get("metadata").get("name").asString())
         .isEqualTo("settings");
 
     // The injected handshake interceptor extension point was consulted.
@@ -277,8 +277,8 @@ class WatchHubIT {
         .resource(configMap("lifecycle", "team-a", "v1"))
         .create();
     JsonNode added = ws.nextFrameOfType("resource-delta");
-    assertThat(added.get("payload").get("action").asText()).isEqualTo("add");
-    String uid = added.get("payload").get("uid").asText();
+    assertThat(added.get("payload").get("action").asString()).isEqualTo("add");
+    String uid = added.get("payload").get("uid").asString();
 
     adminClient
         .configMaps()
@@ -286,16 +286,16 @@ class WatchHubIT {
         .resource(configMap("lifecycle", "team-a", "v2"))
         .update();
     JsonNode updated = ws.nextFrameOfType("resource-delta");
-    assertThat(updated.get("payload").get("action").asText()).isEqualTo("update");
+    assertThat(updated.get("payload").get("action").asString()).isEqualTo("update");
 
     adminClient.configMaps().inNamespace("team-a").withName("lifecycle").delete();
     JsonNode deleted = ws.nextFrameOfType("resource-delta");
-    assertThat(deleted.get("payload").get("action").asText()).isEqualTo("delete");
+    assertThat(deleted.get("payload").get("action").asString()).isEqualTo("delete");
     // Tombstoning identity: name + uid of the deleted object.
-    assertThat(deleted.get("payload").get("name").asText()).isEqualTo("lifecycle");
-    assertThat(deleted.get("payload").get("uid").asText()).isEqualTo(uid);
-    assertThat(deleted.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(deleted.get("kind").asText()).isEqualTo("configmaps");
+    assertThat(deleted.get("payload").get("name").asString()).isEqualTo("lifecycle");
+    assertThat(deleted.get("payload").get("uid").asString()).isEqualTo(uid);
+    assertThat(deleted.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(deleted.get("kind").asString()).isEqualTo("configmaps");
   }
 
   @Test
@@ -312,17 +312,17 @@ class WatchHubIT {
         .create();
 
     JsonNode frame = ws.nextFrameOfType("resource-delta");
-    assertThat(frame.get("payload").get("action").asText()).isEqualTo("add");
+    assertThat(frame.get("payload").get("action").asString()).isEqualTo("add");
 
     // REQ-004.1 seam: the delta carries the same normalized row the REST
     // table returns, so the UI can patch rows in place without kind-specific code.
     JsonNode row = frame.get("payload").get("row");
     assertThat(row).as("delta payload carries the normalized table row").isNotNull();
-    assertThat(row.get("context").asText()).isEqualTo("ctx");
-    assertThat(row.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(row.get("name").asText()).isEqualTo("delta-row");
-    assertThat(row.get("uid").asText()).isNotBlank();
-    assertThat(row.get("cells").get("kind").get("value").asText()).isEqualTo("ConfigMap");
+    assertThat(row.get("context").asString()).isEqualTo("ctx");
+    assertThat(row.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(row.get("name").asString()).isEqualTo("delta-row");
+    assertThat(row.get("uid").asString()).isNotBlank();
+    assertThat(row.get("cells").get("kind").get("value").asString()).isEqualTo("ConfigMap");
     assertThat(row.get("cells").get("data").get("value").asLong()).isEqualTo(1);
   }
 
@@ -330,18 +330,18 @@ class WatchHubIT {
   void connection_status_channel_receives_transition_frames() throws Exception {
     ws.send(subscription("subscribe", "connection-status", null, null, null));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("connection-status");
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("connection-status");
 
     connections.disconnect("ctx");
     JsonNode frame = ws.nextFrameOfType("connection-status");
-    assertThat(frame.get("context").asText()).isEqualTo("ctx");
-    assertThat(frame.get("payload").get("status").asText()).isEqualTo("DISCONNECTED");
+    assertThat(frame.get("context").asString()).isEqualTo("ctx");
+    assertThat(frame.get("payload").get("status").asString()).isEqualTo("DISCONNECTED");
     assertThat(frame.get("payload").has("occurredAt")).isTrue();
 
     connections.connect(new ConnectRequest("ctx", ProtectionState.OPEN));
     JsonNode reconnected = ws.nextFrameOfType("connection-status");
-    assertThat(reconnected.get("payload").get("status").asText()).isEqualTo("CONNECTED");
+    assertThat(reconnected.get("payload").get("status").asString()).isEqualTo("CONNECTED");
   }
 
   @Test
@@ -349,19 +349,19 @@ class WatchHubIT {
     // resources channel requires context + kind
     ws.send(subscription("subscribe", "resources", null, null, null));
     JsonNode missing = ws.nextFrame("error frame");
-    assertThat(missing.get("type").asText()).isEqualTo("error");
+    assertThat(missing.get("type").asString()).isEqualTo("error");
 
     // unknown channel
     ws.send(subscription("subscribe", "bogus", "ctx", null, "configmaps"));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // authorizer denies kind "secrets"
     ws.send(subscription("subscribe", "resources", "ctx", null, "secrets"));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // a valid subscription still works after the errors
     ws.send(subscription("subscribe", "connection-status", null, null, null));
-    assertThat(ws.nextFrame("subscribed ack").get("type").asText())
+    assertThat(ws.nextFrame("subscribed ack").get("type").asString())
         .isEqualTo("subscribed");
   }
 
@@ -427,7 +427,7 @@ class WatchHubIT {
       long deadline = System.nanoTime() + timeout(Duration.ofSeconds(10)).toNanos();
       while (System.nanoTime() < deadline) {
         JsonNode frame = pollFrame(Duration.ofMillis(200));
-        if (frame != null && type.equals(frame.path("type").asText())) {
+        if (frame != null && type.equals(frame.path("type").asString())) {
           return frame;
         }
       }

@@ -29,8 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -48,7 +47,6 @@ import org.springframework.test.context.ActiveProfiles;
  * A second mock answers {@code /version} with a 500 to cover the
  * upstream-error → 502 mapping.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 @Import(ClusterInfoControllerIT.TestBeans.class)
@@ -106,7 +104,7 @@ class ClusterInfoControllerIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
 
   private String url(String path) {
@@ -150,20 +148,20 @@ class ClusterInfoControllerIT {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode body = response.getBody();
     JsonNode version = body.path("serverVersion");
-    assertThat(version.path("major").asText()).isEqualTo("1");
-    assertThat(version.path("minor").asText()).isEqualTo("29");
-    assertThat(version.path("gitVersion").asText()).isEqualTo("v1.29.3");
-    assertThat(version.path("platform").asText()).isEqualTo("linux/amd64");
-    assertThat(body.path("controlPlaneUrl").asText())
+    assertThat(version.path("major").asString()).isEqualTo("1");
+    assertThat(version.path("minor").asString()).isEqualTo("29");
+    assertThat(version.path("gitVersion").asString()).isEqualTo("v1.29.3");
+    assertThat(version.path("platform").asString()).isEqualTo("linux/amd64");
+    assertThat(body.path("controlPlaneUrl").asString())
         .isEqualTo(stripTrailingSlash(cluster.url("/")));
 
     List<JsonNode> nodes =
         StreamSupport.stream(body.path("nodes").spliterator(), false).toList();
     assertThat(nodes).hasSize(2);
-    assertThat(nodes.get(0).path("name").asText()).isEqualTo("node-1");
-    assertThat(nodes.get(0).path("kubeletVersion").asText()).isEqualTo("v1.29.3");
-    assertThat(nodes.get(1).path("name").asText()).isEqualTo("node-2");
-    assertThat(nodes.get(1).path("kubeletVersion").asText()).isEqualTo("v1.29.2");
+    assertThat(nodes.get(0).path("name").asString()).isEqualTo("node-1");
+    assertThat(nodes.get(0).path("kubeletVersion").asString()).isEqualTo("v1.29.3");
+    assertThat(nodes.get(1).path("name").asString()).isEqualTo("node-2");
+    assertThat(nodes.get(1).path("kubeletVersion").asString()).isEqualTo("v1.29.2");
   }
 
   @Test

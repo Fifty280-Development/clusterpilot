@@ -35,8 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -57,7 +56,6 @@ import org.springframework.test.context.ActiveProfiles;
  * <p>The mock API server records every request; assertions on the recorded
  * verb + body prove "patch only what changed".
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class YamlServiceIT {
@@ -161,7 +159,7 @@ class YamlServiceIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -244,7 +242,7 @@ class YamlServiceIT {
         rest.getForEntity(url(yamlUrl("configmaps", "cm-view", "team-a")), JsonNode.class);
 
     assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-    String yaml = response.getBody().get("yaml").asText();
+    String yaml = response.getBody().get("yaml").asString();
     assertThat(yaml).contains("cm-view").contains("team-a");
     assertThat(yaml).contains("a:").contains("1");
   }
@@ -286,10 +284,10 @@ class YamlServiceIT {
     assertThat(patch.get("data").propertyNames())
         .as("patch touches only the changed field, not data.b")
         .containsExactly("a");
-    assertThat(patch.get("data").get("a").asText()).isEqualTo("9");
+    assertThat(patch.get("data").get("a").asString()).isEqualTo("9");
 
     // The unified diff is limited to the changed line.
-    String diff = preview.getBody().get("diff").asText();
+    String diff = preview.getBody().get("diff").asString();
     assertThat(diff).contains("@@").contains("+").contains("9");
     assertThat(diff).doesNotContain("-  b:").doesNotContain("+  b:");
 
@@ -318,7 +316,7 @@ class YamlServiceIT {
     }
     assertThat(sent.propertyNames()).containsExactly("data");
     assertThat(sent.get("data").propertyNames()).containsExactly("a");
-    assertThat(sent.get("data").get("a").asText()).isEqualTo("9");
+    assertThat(sent.get("data").get("a").asString()).isEqualTo("9");
     assertThat(requestsTo("PUT", "/api/v1/namespaces/team-a/configmaps/cm-edit"))
         .as("no full-object PUT")
         .isEmpty();
@@ -334,7 +332,7 @@ class YamlServiceIT {
 
     ResponseEntity<JsonNode> live =
         rest.getForEntity(url(yamlUrl("configmaps", "cm-same", "team-a")), JsonNode.class);
-    String yaml = live.getBody().get("yaml").asText();
+    String yaml = live.getBody().get("yaml").asString();
 
     ResponseEntity<JsonNode> preview = postDiff("configmaps", "cm-same", "team-a", yaml);
     assertThat(preview.getStatusCode().is2xxSuccessful()).isTrue();

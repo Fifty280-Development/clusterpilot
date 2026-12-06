@@ -14,8 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -40,7 +39,6 @@ import org.springframework.util.MultiValueMap;
  * user B referencing A's entry id gets 404; the raw DB row holds ciphertext +
  * nonce only — never the kubeconfig plaintext.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class KubeconfigsControllerIT {
@@ -97,7 +95,7 @@ class KubeconfigsControllerIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
 
   @Autowired JdbcTemplate jdbc;
 
@@ -165,7 +163,7 @@ class KubeconfigsControllerIT {
     JsonNode entries = MAPPER.readTree(listing.getBody());
     assertThat(entries).hasSize(1);
     assertThat(entries.get(0).get("id").asLong()).isEqualTo(id);
-    assertThat(entries.get(0).get("name").asText()).isEqualTo("mine");
+    assertThat(entries.get(0).get("name").asString()).isEqualTo("mine");
     assertThat(entries.get(0).has("ciphertext")).isFalse();
 
     assertThat(delete(USER_A, id).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
@@ -219,7 +217,7 @@ class KubeconfigsControllerIT {
     ResponseEntity<String> response =
         upload(USER_A, "junk", "definitely not yaml: [".getBytes(StandardCharsets.UTF_8));
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(MAPPER.readTree(response.getBody()).get("error").asText())
+    assertThat(MAPPER.readTree(response.getBody()).get("error").asString())
         .isEqualTo("file is not a valid kubeconfig");
   }
 

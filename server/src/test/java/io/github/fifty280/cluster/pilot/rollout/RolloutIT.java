@@ -44,8 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -68,7 +67,6 @@ import org.springframework.test.context.ActiveProfiles;
  * covered by {@code MutationPolicyIT} — these tests connect OPEN so the
  * requests reach the cluster.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class RolloutIT {
@@ -164,7 +162,7 @@ class RolloutIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -423,11 +421,11 @@ class RolloutIT {
     assertThat(body.get("updatedReplicas").asInt()).isEqualTo(3);
     assertThat(body.get("desired").asInt()).isEqualTo(3);
     assertThat(body.get("conditions")).hasSize(2);
-    assertThat(body.get("conditions").get(0).get("type").asText()).isEqualTo("Available");
-    assertThat(body.get("conditions").get(0).get("status").asText()).isEqualTo("True");
-    assertThat(body.get("conditions").get(0).get("reason").asText())
+    assertThat(body.get("conditions").get(0).get("type").asString()).isEqualTo("Available");
+    assertThat(body.get("conditions").get(0).get("status").asString()).isEqualTo("True");
+    assertThat(body.get("conditions").get(0).get("reason").asString())
         .isEqualTo("MinimumReplicasAvailable");
-    assertThat(body.get("conditions").get(1).get("type").asText()).isEqualTo("Progressing");
+    assertThat(body.get("conditions").get(1).get("type").asString()).isEqualTo("Progressing");
   }
 
   /** A mid-rollout deployment (fewer updated than desired) reports complete=false. */
@@ -518,10 +516,10 @@ class RolloutIT {
     List<JsonNode> revisions = response.getBody();
     assertThat(revisions).hasSize(2);
     assertThat(revisions.get(0).get("revision").asLong()).isEqualTo(1L);
-    assertThat(revisions.get(0).get("name").asText()).isEqualTo("web-hist-rs1");
-    assertThat(revisions.get(0).get("changeCause").asText()).isEqualTo("initial deploy");
+    assertThat(revisions.get(0).get("name").asString()).isEqualTo("web-hist-rs1");
+    assertThat(revisions.get(0).get("changeCause").asString()).isEqualTo("initial deploy");
     assertThat(revisions.get(1).get("revision").asLong()).isEqualTo(2L);
-    assertThat(revisions.get(1).get("name").asText()).isEqualTo("web-hist-rs2");
+    assertThat(revisions.get(1).get("name").asString()).isEqualTo("web-hist-rs2");
   }
 
   /** StatefulSet history comes from owned ControllerRevisions. */
@@ -544,7 +542,7 @@ class RolloutIT {
     List<JsonNode> revisions = response.getBody();
     assertThat(revisions).hasSize(2);
     assertThat(revisions.get(0).get("revision").asLong()).isEqualTo(1L);
-    assertThat(revisions.get(0).get("name").asText()).isEqualTo("db-rev1");
+    assertThat(revisions.get(0).get("name").asString()).isEqualTo("db-rev1");
     assertThat(revisions.get(1).get("revision").asLong()).isEqualTo(2L);
   }
 
@@ -646,7 +644,7 @@ class RolloutIT {
         requestsTo("PATCH", "/apis/apps/v1/namespaces/team-a/deployments/web-undo");
     assertThat(patches).as("a PATCH request reached the API server").isNotEmpty();
     JsonNode sent = bodyOf(patches.get(patches.size() - 1));
-    assertThat(sent.at("/spec/template/spec/containers/0/image").asText())
+    assertThat(sent.at("/spec/template/spec/containers/0/image").asString())
         .as("undo re-applies revision-1's pod template (patch: %s)", sent)
         .isEqualTo("nginx:1.14");
     assertThat(
@@ -689,7 +687,7 @@ class RolloutIT {
         requestsTo("PATCH", "/apis/apps/v1/namespaces/team-a/deployments/web-undo2");
     assertThat(patches).isNotEmpty();
     JsonNode sent = bodyOf(patches.get(patches.size() - 1));
-    assertThat(sent.at("/spec/template/spec/containers/0/image").asText())
+    assertThat(sent.at("/spec/template/spec/containers/0/image").asString())
         .isEqualTo("nginx:1.14");
   }
 

@@ -42,8 +42,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -74,7 +73,6 @@ import org.springframework.test.context.ActiveProfiles;
  * policy gates them automatically — the policy denial paths themselves are
  * covered by {@code MutationPolicyIT}; these tests connect OPEN.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class GeneratorServiceIT {
@@ -213,7 +211,7 @@ class GeneratorServiceIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -327,13 +325,13 @@ class GeneratorServiceIT {
         requestsTo("POST", "/api/v1/namespaces/team-a/services");
     assertThat(posts).as("a POST reached the services endpoint").isNotEmpty();
     JsonNode sent = bodyOf(posts.get(posts.size() - 1));
-    assertThat(sent.at("/spec/selector/app").asText()).isEqualTo("web");
-    assertThat(sent.at("/spec/selector/tier").asText()).isEqualTo("frontend");
+    assertThat(sent.at("/spec/selector/app").asString()).isEqualTo("web");
+    assertThat(sent.at("/spec/selector/tier").asString()).isEqualTo("frontend");
     assertThat(sent.at("/spec/ports/0/port").asInt()).isEqualTo(80);
     assertThat(sent.at("/spec/ports/0/targetPort").asInt()).isEqualTo(80);
-    assertThat(sent.at("/spec/ports/0/protocol").asText()).isEqualTo("TCP");
-    assertThat(sent.at("/spec/type").asText()).isEqualTo("ClusterIP");
-    assertThat(sent.at("/metadata/name").asText()).isEqualTo("web");
+    assertThat(sent.at("/spec/ports/0/protocol").asString()).isEqualTo("TCP");
+    assertThat(sent.at("/spec/type").asString()).isEqualTo("ClusterIP");
+    assertThat(sent.at("/metadata/name").asString()).isEqualTo("web");
 
     Service created =
         adminClient.services().inNamespace("team-a").withName("web").get();
@@ -506,7 +504,7 @@ class GeneratorServiceIT {
             JsonNode.class);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-    assertThat(response.getBody().get("error").asText())
+    assertThat(response.getBody().get("error").asString())
         .contains("RBAC denied by test");
   }
 
@@ -540,7 +538,7 @@ class GeneratorServiceIT {
         requestsTo("POST", "/apis/apps/v1/namespaces/team-a/deployments");
     assertThat(posts).as("a POST reached the deployments endpoint").isNotEmpty();
     JsonNode sent = bodyOf(posts.get(posts.size() - 1));
-    assertThat(sent.at("/spec/template/spec/containers/0/image").asText())
+    assertThat(sent.at("/spec/template/spec/containers/0/image").asString())
         .isEqualTo("nginx:1.27");
     assertThat(sent.at("/spec/replicas").asInt()).isEqualTo(2);
 

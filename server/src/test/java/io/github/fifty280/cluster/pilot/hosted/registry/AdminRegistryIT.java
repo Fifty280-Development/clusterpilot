@@ -17,8 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -50,7 +49,6 @@ import org.springframework.util.MultiValueMap;
  *       shared cluster by subject list only.
  * </ul>
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class AdminRegistryIT {
@@ -114,7 +112,7 @@ class AdminRegistryIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
 
   @Autowired JdbcTemplate jdbc;
 
@@ -256,7 +254,7 @@ class AdminRegistryIT {
     JsonNode body = MAPPER.readTree(response.getBody());
     Set<String> names = new LinkedHashSet<>();
     for (JsonNode node : body) {
-      names.add(node.get("name").asText());
+      names.add(node.get("name").asString());
     }
     return names;
   }
@@ -333,8 +331,8 @@ class AdminRegistryIT {
     assertThat(list.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode entries = MAPPER.readTree(list.getBody());
     assertThat(entries).hasSize(1);
-    assertThat(entries.get(0).get("name").asText()).isEqualTo("team-cluster");
-    assertThat(entries.get(0).get("allowedSubjects").get(0).asText()).isEqualTo("user-a");
+    assertThat(entries.get(0).get("name").asString()).isEqualTo("team-cluster");
+    assertThat(entries.get(0).get("allowedSubjects").get(0).asString()).isEqualTo("user-a");
     assertThat(entries.get(0).has("ciphertext")).isFalse();
     assertThat(entries.get(0).has("kubeconfig")).isFalse();
     assertThat(contextNames(contexts(userAHeaders()))).containsExactly("team-ctx");

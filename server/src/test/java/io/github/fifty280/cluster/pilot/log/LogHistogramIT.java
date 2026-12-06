@@ -35,8 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -58,7 +57,6 @@ import org.springframework.test.context.ActiveProfiles;
  * allowed under every protection level (REQ-210.1); owner scoping comes
  * free from the {@code /api/clusters/{ctx}} route.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 @Import(TestBeans.class)
@@ -98,7 +96,7 @@ class LogHistogramIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
   @Autowired LogHistogramService histogramService;
 
@@ -283,7 +281,7 @@ class LogHistogramIT {
 
   private static List<String> bucketStarts(JsonNode body) {
     return StreamSupport.stream(body.get("buckets").spliterator(), false)
-        .map(b -> b.get("bucketStart").asText())
+        .map(b -> b.get("bucketStart").asString())
         .toList();
   }
 
@@ -324,7 +322,7 @@ class LogHistogramIT {
     // the one line stamped inside it.
     for (int i = 0; i < 10; i++) {
       JsonNode bucket = result.get("buckets").get(i);
-      assertThat(bucket.get("bucketStart").asText())
+      assertThat(bucket.get("bucketStart").asString())
           .isEqualTo(since.plusSeconds(10L * i).toString());
       assertThat(bucket.get("count").asLong()).isEqualTo(1);
     }

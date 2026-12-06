@@ -51,8 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -79,7 +78,6 @@ import org.springframework.test.context.ActiveProfiles;
  *       pointing nowhere — an explicit unavailable, never a silent fallback.
  * </ul>
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "clusterpilot.prometheus.urls.bad=http://127.0.0.1:1/")
@@ -320,7 +318,7 @@ class MetricsServiceIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient metricsAdmin;
   private KubernetesClient promAdmin;
@@ -375,7 +373,7 @@ class MetricsServiceIT {
 
   private static JsonNode itemNamed(JsonNode report, String name) {
     return StreamSupport.stream(report.get("items").spliterator(), false)
-        .filter(i -> name.equals(i.get("name").asText()))
+        .filter(i -> name.equals(i.get("name").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no usage item named " + name + " in " + report));
   }
@@ -388,7 +386,7 @@ class MetricsServiceIT {
   /** Waits until the endpoint reports a usage item for {@code name} on {@code context}. */
   private JsonNode usageAwaitingItem(String context, String kind, String namespace, String name) {
     return usageAwaiting(
-        context, kind, namespace, i -> name.equals(i.get("name").asText()), name);
+        context, kind, namespace, i -> name.equals(i.get("name").asString()), name);
   }
 
   /** Waits until {@code context}'s report holds a usage item matching {@code predicate}. */
@@ -540,10 +538,10 @@ class MetricsServiceIT {
         url("/api/clusters/bare/connect"), Map.of("protection", "OPEN"), String.class);
 
     JsonNode pods = usage("bare", "pods", null);
-    assertThat(pods.get("context").asText()).isEqualTo("bare");
-    assertThat(pods.get("kind").asText()).isEqualTo("pods");
+    assertThat(pods.get("context").asString()).isEqualTo("bare");
+    assertThat(pods.get("kind").asString()).isEqualTo("pods");
     assertThat(pods.get("available").asBoolean()).isFalse();
-    assertThat(pods.get("reason").asText()).isNotBlank();
+    assertThat(pods.get("reason").asString()).isNotBlank();
     assertThat(pods.get("items")).isEmpty();
 
     JsonNode nodes = usage("bare", "nodes", null);
@@ -595,13 +593,13 @@ class MetricsServiceIT {
             "prom",
             "pods",
             null,
-            i -> "web-prom".equals(i.get("name").asText()) && i.hasNonNull("cpuRequestMillicores"),
+            i -> "web-prom".equals(i.get("name").asString()) && i.hasNonNull("cpuRequestMillicores"),
             "joined usage item web-prom");
     assertThat(report.get("available").asBoolean()).isTrue();
-    assertThat(report.get("context").asText()).isEqualTo("prom");
+    assertThat(report.get("context").asString()).isEqualTo("prom");
 
     JsonItem item = new JsonItem(itemNamed(report, "web-prom"));
-    assertThat(item.json().get("namespace").asText()).isEqualTo("team-p");
+    assertThat(item.json().get("namespace").asString()).isEqualTo("team-p");
     assertThat(item.cpuMillicores()).isEqualTo(700L); // 0.7 cores
     assertThat(item.memoryBytes()).isEqualTo(104857600L); // 100Mi
     // The informer join applies to Prometheus-sourced rows identically.
@@ -637,7 +635,7 @@ class MetricsServiceIT {
             "prom",
             "nodes",
             null,
-            i -> "node-p".equals(i.get("name").asText()) && i.hasNonNull("cpuLimitMillicores"),
+            i -> "node-p".equals(i.get("name").asString()) && i.hasNonNull("cpuLimitMillicores"),
             "joined usage item node-p");
     assertThat(report.get("available").asBoolean()).isTrue();
 
@@ -705,7 +703,7 @@ class MetricsServiceIT {
     JsonNode report = usage("bad", "pods", null);
     assertThat(report.get("available").asBoolean()).isFalse();
     assertThat(report.get("items")).isEmpty();
-    assertThat(report.get("reason").asText())
+    assertThat(report.get("reason").asString())
         .contains("127.0.0.1:1") // the configured override address
         .containsIgnoringCase("unreachable");
   }
@@ -799,10 +797,10 @@ class MetricsServiceIT {
 
     JsonNode report = usageAwaitingItem("pods", null, "web");
     assertThat(report.get("available").asBoolean()).isTrue();
-    assertThat(report.get("context").asText()).isEqualTo("ctx");
+    assertThat(report.get("context").asString()).isEqualTo("ctx");
 
     JsonItem item = new JsonItem(itemNamed(report, "web"));
-    assertThat(item.json().get("namespace").asText()).isEqualTo("team-a");
+    assertThat(item.json().get("namespace").asString()).isEqualTo("team-a");
     // 250m + 100m across the two containers
     assertThat(item.cpuMillicores()).isEqualTo(350L);
     // 128Mi + 64Mi
@@ -919,7 +917,7 @@ class MetricsServiceIT {
     JsonNode report = usageAwaitingItem("pods", "team-a", "nsf-a");
     assertThat(
             StreamSupport.stream(report.get("items").spliterator(), false)
-                .allMatch(i -> "team-a".equals(i.get("namespace").asText())))
+                .allMatch(i -> "team-a".equals(i.get("namespace").asString())))
         .as("namespace filter narrows both metrics and resource items")
         .isTrue();
   }

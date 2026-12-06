@@ -27,8 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -80,7 +79,6 @@ import org.springframework.util.MultiValueMap;
  * admissions. Fixture kubeconfigs embed {@code MARKER-…} credential
  * material so every response body can be scanned for leaks.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class Phase4EndpointScopingIT {
@@ -129,7 +127,7 @@ class Phase4EndpointScopingIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
   @Autowired VisibleContextCache visibleContexts;
 
@@ -296,7 +294,7 @@ class Phase4EndpointScopingIT {
     ResponseEntity<String> response =
         request(headers, HttpMethod.POST, "/api/clusters/" + context + "/unlock", null);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-    String grant = MAPPER.readTree(response.getBody()).get("grant").asText();
+    String grant = MAPPER.readTree(response.getBody()).get("grant").asString();
     assertThat(grant).isNotBlank();
     return grant;
   }
@@ -328,7 +326,7 @@ class Phase4EndpointScopingIT {
   private static Set<String> names(JsonNode entries) {
     Set<String> out = new LinkedHashSet<>();
     for (JsonNode entry : entries) {
-      out.add(entry.get("name").asText());
+      out.add(entry.get("name").asString());
     }
     return out;
   }
@@ -458,16 +456,16 @@ class Phase4EndpointScopingIT {
     JsonNode personal = null;
     JsonNode shared = null;
     for (JsonNode entry : entries) {
-      if ("a-personal".equals(entry.get("name").asText())) {
+      if ("a-personal".equals(entry.get("name").asString())) {
         personal = entry;
       }
-      if ("shared-a".equals(entry.get("name").asText())) {
+      if ("shared-a".equals(entry.get("name").asString())) {
         shared = entry;
       }
     }
-    assertThat(personal.get("source").asText()).isEqualTo("private");
+    assertThat(personal.get("source").asString()).isEqualTo("private");
     assertThat(personal.get("contexts").toString()).contains("a-vault-ctx");
-    assertThat(shared.get("source").asText()).isEqualTo("shared");
+    assertThat(shared.get("source").asString()).isEqualTo("shared");
     assertThat(shared.get("contexts").toString()).contains("shared-a-ctx");
 
     // B's vault entry, its contexts, the nobody-permitted shared cluster,
