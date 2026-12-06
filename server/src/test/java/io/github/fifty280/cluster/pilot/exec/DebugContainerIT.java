@@ -35,8 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -54,7 +53,6 @@ import org.springframework.test.context.ActiveProfiles;
  * {@code mutation_denied}); upstream 4xx are mirrored and other upstream
  * failures become 502.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class DebugContainerIT {
@@ -133,7 +131,7 @@ class DebugContainerIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
   @Autowired DebugContainerService debugService;
 
   private KubernetesClient adminClient;
@@ -240,11 +238,11 @@ class DebugContainerIT {
     assertThat(containers.isArray()).isTrue();
     assertThat(containers).hasSize(1);
     JsonNode ephemeral = containers.get(0);
-    assertThat(ephemeral.get("name").asText()).isEqualTo("dbg-1");
-    assertThat(ephemeral.get("image").asText()).isEqualTo("busybox:latest");
-    assertThat(ephemeral.get("targetContainerName").asText()).isEqualTo("app");
+    assertThat(ephemeral.get("name").asString()).isEqualTo("dbg-1");
+    assertThat(ephemeral.get("image").asString()).isEqualTo("busybox:latest");
+    assertThat(ephemeral.get("targetContainerName").asString()).isEqualTo("app");
     assertThat(ephemeral.get("command"))
-        .extracting(JsonNode::asText)
+        .extracting(JsonNode::asString)
         .containsExactly("sh", "-c", "sleep 3600");
   }
 
@@ -262,8 +260,8 @@ class DebugContainerIT {
     await("ephemeralcontainers PATCH recorded", TIMEOUT, () -> REQUEST_BODIES.containsKey(key));
     JsonNode firstPatch = patchBody(key);
     JsonNode first = firstPatch.at("/spec/ephemeralContainers").get(0);
-    assertThat(first.get("name").asText()).startsWith("debugger-");
-    assertThat(first.get("image").asText()).isEqualTo("alpine:latest");
+    assertThat(first.get("name").asString()).startsWith("debugger-");
+    assertThat(first.get("image").asString()).isEqualTo("alpine:latest");
 
     // Simulate the apiserver having applied the first patch (the canned
     // expectation does not persist) — a second debug must carry the
@@ -273,7 +271,7 @@ class DebugContainerIT {
         .setEphemeralContainers(
             List.of(
                 new EphemeralContainerBuilder()
-                    .withName(first.get("name").asText())
+                    .withName(first.get("name").asString())
                     .withImage("alpine:latest")
                     .build()));
     adminClient.pods().inNamespace("ns").resource(pod).update();
@@ -285,7 +283,7 @@ class DebugContainerIT {
         () -> !REQUEST_BODIES.get(key).equals(firstPatch.toString()));
     JsonNode patch = patchBody(key);
     assertThat(patch.at("/spec/ephemeralContainers")).hasSize(2);
-    assertThat(patch.at("/spec/ephemeralContainers").get(1).get("name").asText())
+    assertThat(patch.at("/spec/ephemeralContainers").get(1).get("name").asString())
         .isEqualTo("dbg-2");
   }
 
@@ -325,6 +323,6 @@ class DebugContainerIT {
     ResponseEntity<JsonNode> response =
         postDebug("ro", "ns", "p1", Map.of("image", "busybox"));
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-    assertThat(response.getBody().get("error").asText()).isEqualTo("mutation_denied");
+    assertThat(response.getBody().get("error").asString()).isEqualTo("mutation_denied");
   }
 }

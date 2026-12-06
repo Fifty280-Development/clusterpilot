@@ -30,8 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -91,7 +90,6 @@ import org.springframework.util.MultiValueMap;
  * Fixture kubeconfigs embed {@code MARKER-…} credential material so every
  * response body can be scanned for leaks.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class Phase5EndpointScopingIT {
@@ -161,7 +159,7 @@ class Phase5EndpointScopingIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
   @Autowired VisibleContextCache visibleContexts;
 
@@ -460,7 +458,7 @@ class Phase5EndpointScopingIT {
     ResponseEntity<String> pods = metrics(a, "a-prom-ctx", "pods");
     assertThat(pods.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode podReport = MAPPER.readTree(pods.getBody());
-    assertThat(podReport.get("context").asText()).isEqualTo("a-prom-ctx");
+    assertThat(podReport.get("context").asString()).isEqualTo("a-prom-ctx");
     assertThat(podReport.get("available").asBoolean()).isTrue();
     assertThat(podReport.get("items").toString()).contains("web-prom");
     assertNoCredentialMaterial("A's Prometheus-sourced pods report", pods.getBody());

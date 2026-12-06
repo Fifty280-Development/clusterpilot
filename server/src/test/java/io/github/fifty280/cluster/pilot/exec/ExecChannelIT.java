@@ -38,8 +38,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -68,7 +67,6 @@ import org.springframework.web.socket.WebSocketSession;
  * traffic or stray notice frames. Producer-side streaming is covered
  * end-to-end by {@code ExecServiceIT}.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "spring.main.allow-bean-definition-overriding=true")
@@ -220,7 +218,7 @@ class ExecChannelIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
   @Autowired WatchHub hub;
   @Autowired RecordingClientMessageHandler messageHandler;
@@ -325,14 +323,14 @@ class ExecChannelIT {
   void subscribe_ack_and_stdin_dispatch() throws Exception {
     ws.send(subscribeExec("open", "ns", "p1", null));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("exec");
-    assertThat(ack.get("context").asText()).isEqualTo("open");
-    assertThat(ack.get("namespace").asText()).isEqualTo("ns");
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("exec");
+    assertThat(ack.get("context").asString()).isEqualTo("open");
+    assertThat(ack.get("namespace").asString()).isEqualTo("ns");
     // The wire contract keeps the pod in params.pod; the registered
     // subscription normalizes it into kind (the field matches() filters on
     // and exec/log frames carry the pod in), which the ack echoes.
-    assertThat(ack.get("kind").asText()).isEqualTo("p1");
+    assertThat(ack.get("kind").asString()).isEqualTo("p1");
 
     // The SubscriptionLifecycle seam observed the normalized exec
     // subscription — producers see the pod in kind, matching the
@@ -372,19 +370,19 @@ class ExecChannelIT {
   void exec_subscribe_validates_required_fields() throws Exception {
     // missing context
     ws.send(subscribeExec(null, "ns", "p1", null));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // missing namespace
     ws.send(subscribeExec("open", null, "p1", null));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // missing params.pod
     ws.send(subscribeExec("open", "ns", null, null));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // a valid subscribe still succeeds after the errors
     ws.send(subscribeExec("open", "ns", "p1", null));
-    assertThat(ws.nextFrame("subscribed ack").get("type").asText())
+    assertThat(ws.nextFrame("subscribed ack").get("type").asString())
         .isEqualTo("subscribed");
   }
 
@@ -392,7 +390,7 @@ class ExecChannelIT {
   void unknown_client_message_type_still_errors() throws Exception {
     ws.send(execMessage("exec-bogus", null));
     JsonNode frame = ws.nextFrame("error frame");
-    assertThat(frame.get("type").asText()).isEqualTo("error");
+    assertThat(frame.get("type").asString()).isEqualTo("error");
   }
 
   @Test
@@ -407,13 +405,13 @@ class ExecChannelIT {
     try {
       wsA.send(subscribeExec("open", "ns", "pod-a", null));
       JsonNode ackA = wsA.nextFrame("pod-a subscribed ack");
-      assertThat(ackA.get("type").asText()).isEqualTo("subscribed");
-      assertThat(ackA.get("kind").asText()).isEqualTo("pod-a");
+      assertThat(ackA.get("type").asString()).isEqualTo("subscribed");
+      assertThat(ackA.get("kind").asString()).isEqualTo("pod-a");
 
       wsB.send(subscribeExec("open", "ns", "pod-b", null));
       JsonNode ackB = wsB.nextFrame("pod-b subscribed ack");
-      assertThat(ackB.get("type").asText()).isEqualTo("subscribed");
-      assertThat(ackB.get("kind").asText()).isEqualTo("pod-b");
+      assertThat(ackB.get("type").asString()).isEqualTo("subscribed");
+      assertThat(ackB.get("kind").asString()).isEqualTo("pod-b");
 
       // The only producer delivery API the seam offers IMPL-exec-service:
       // owner-scoped fan-out of a pod-b stream chunk.
@@ -423,7 +421,7 @@ class ExecChannelIT {
           ConnectionOwnerResolver.LOCAL);
 
       JsonNode frame = wsB.nextFrameOfType("exec");
-      assertThat(frame.get("kind").asText()).isEqualTo("pod-b");
+      assertThat(frame.get("kind").asString()).isEqualTo("pod-b");
       assertThat(wsA.pollFrame(Duration.ofSeconds(2)))
           .as("pod-b's exec stream must not reach pod-a's subscriber")
           .isNull();
@@ -440,13 +438,13 @@ class ExecChannelIT {
     // rather than silently overriding the pod the stream targets.
     ws.send(subscribeExecParams("open", "ns", "other-pod", Map.of("pod", "p1")));
     JsonNode denial = ws.nextFrame("error frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
     assertThat(lifecycle.firstSubscribers)
         .noneMatch(s -> "exec".equals(s.channel()));
 
     // A kind equal to params.pod is accepted unchanged.
     ws.send(subscribeExecParams("open", "ns", "p1", Map.of("pod", "p1")));
-    assertThat(ws.nextFrame("subscribed ack").get("type").asText())
+    assertThat(ws.nextFrame("subscribed ack").get("type").asString())
         .isEqualTo("subscribed");
   }
 
@@ -454,10 +452,10 @@ class ExecChannelIT {
   void throwing_channel_policy_fails_closed() throws Exception {
     ws.send(subscribeExecParams("open", "ns", null, Map.of("pod", "p1", "boom", true)));
     JsonNode denial = ws.nextFrame("error frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
     // Fail closed: a generic denial (no internal exception text) and no
     // subscription registered — the lifecycle seam never observed it.
-    assertThat(denial.at("/payload/message").asText())
+    assertThat(denial.at("/payload/message").asString())
         .isEqualTo("subscription denied");
     assertThat(lifecycle.firstSubscribers)
         .noneMatch(s -> "exec".equals(s.channel()));
@@ -469,10 +467,10 @@ class ExecChannelIT {
     boom.put("boom", true);
     ws.send(execMessage("exec-input", boom));
     JsonNode error = ws.nextFrame("error frame");
-    assertThat(error.get("type").asText()).isEqualTo("error");
+    assertThat(error.get("type").asString()).isEqualTo("error");
     // The handler's internal exception text must not leak to the client —
     // the hub logs it and emits a static rejection.
-    assertThat(error.at("/payload/message").asText())
+    assertThat(error.at("/payload/message").asString())
         .isEqualTo("client message rejected");
     assertThat(messageHandler.received).isEmpty();
   }
@@ -483,8 +481,8 @@ class ExecChannelIT {
   void exec_subscribe_on_readonly_denied() throws Exception {
     ws.send(subscribeExec("ro", "ns", "p1", null));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
-    assertThat(denial.at("/payload/message").asText()).contains("read-only");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
+    assertThat(denial.at("/payload/message").asString()).contains("read-only");
 
     // No subscription registered — the lifecycle hook never fired for it.
     assertThat(lifecycle.firstSubscribers)
@@ -498,8 +496,8 @@ class ExecChannelIT {
     // the HTTP X-Unlock-Grant header the HTTP-facing guard message names.
     ws.send(subscribeExec("locked", "ns", "p1", null));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
-    assertThat(denial.at("/payload/message").asText())
+    assertThat(denial.get("type").asString()).isEqualTo("error");
+    assertThat(denial.at("/payload/message").asString())
         .contains("locked")
         .contains("params." + ExecChannelPolicy.GRANT_PARAM)
         .doesNotContain(ProtectedContextGuard.GRANT_HEADER);
@@ -508,21 +506,21 @@ class ExecChannelIT {
 
     // A bogus grant does not help.
     ws.send(subscribeExec("locked", "ns", "p1", "bogus-grant"));
-    assertThat(ws.nextFrame("denial frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("denial frame").get("type").asString()).isEqualTo("error");
 
     // Unlock via the HTTP grant endpoint; the grant travels in params.
     String grant = unlock("locked");
     ws.send(subscribeExec("locked", "ns", "p1", grant));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("exec");
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("exec");
   }
 
   @Test
   void exec_subscribe_on_unknown_connection_denied() throws Exception {
     ws.send(subscribeExec("ghost", "ns", "p1", null));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
   }
 
   @Test
@@ -532,12 +530,12 @@ class ExecChannelIT {
     // subscription's registration.
     String grant = unlock("locked");
     ws.send(subscribeExec("locked", "ns", "p1", grant));
-    assertThat(ws.nextFrame("subscribed ack").get("type").asText())
+    assertThat(ws.nextFrame("subscribed ack").get("type").asString())
         .isEqualTo("subscribed");
 
     ws.send(subscribeExec("locked", "ns", "p1", null));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
     assertThat(lifecycle.firstSubscribers)
         .noneMatch(
             s ->

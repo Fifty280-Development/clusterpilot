@@ -45,8 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -79,7 +78,6 @@ import org.springframework.test.context.DynamicPropertySource;
  * read-only → {@code 403 mutation_denied}, protected-locked → {@code 403}
  * without a grant / {@code 201} with a live {@code X-Unlock-Grant}.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class SavedPortForwardsIT {
@@ -146,7 +144,7 @@ class SavedPortForwardsIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
 
   @BeforeEach
@@ -333,18 +331,18 @@ class SavedPortForwardsIT {
     assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     JsonNode config = created.getBody();
     assertThat(config).isNotNull();
-    assertThat(config.get("name").asText()).isEqualTo("web");
-    assertThat(config.get("context").asText()).isEqualTo("ctx");
-    assertThat(config.get("kind").asText()).isEqualTo("service");
-    assertThat(config.get("namespace").asText()).isEqualTo("pf");
-    assertThat(config.get("target").asText()).isEqualTo("web-svc");
+    assertThat(config.get("name").asString()).isEqualTo("web");
+    assertThat(config.get("context").asString()).isEqualTo("ctx");
+    assertThat(config.get("kind").asString()).isEqualTo("service");
+    assertThat(config.get("namespace").asString()).isEqualTo("pf");
+    assertThat(config.get("target").asString()).isEqualTo("web-svc");
     assertThat(config.get("remotePort").asInt()).isEqualTo(8080);
     assertThat(config.has("localPort")).as("no localPort → ephemeral field omitted").isFalse();
 
     ResponseEntity<JsonNode> listed = listSaved();
     assertThat(listed.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(listed.getBody()).hasSize(1);
-    assertThat(listed.getBody().get(0).get("name").asText()).isEqualTo("web");
+    assertThat(listed.getBody().get(0).get("name").asString()).isEqualTo("web");
 
     assertThat(getSaved("web").getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(getSaved("web").getBody()).isEqualTo(config);
@@ -409,7 +407,7 @@ class SavedPortForwardsIT {
     // spaces, dots, dashes, underscores all survive /{name} addressing.
     assertThat(save(configBody("my config.prod-01_x", "ctx", "pod", "p")).getStatusCode())
         .isEqualTo(HttpStatus.CREATED);
-    // java.net.URI skips RestTemplate's URI-template handling, which would
+    // java.net.URI skips the client's URI-template handling, which would
     // otherwise double-encode the literal %20 into %2520.
     assertThat(
             restTemplate

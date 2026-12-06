@@ -171,9 +171,9 @@ public class ExplainService {
   private static boolean hasGvk(
       JsonNode schema, String group, String version, String kind) {
     for (JsonNode gvk : schema.path(GVK_EXTENSION)) {
-      if (kind.equals(gvk.path("kind").asText())
-          && version.equals(gvk.path("version").asText())
-          && nullToEmpty(group).equals(gvk.path("group").asText(""))) {
+      if (kind.equals(gvk.path("kind").asString())
+          && version.equals(gvk.path("version").asString())
+          && nullToEmpty(group).equals(gvk.path("group").asString(""))) {
         return true;
       }
     }
@@ -190,7 +190,7 @@ public class ExplainService {
         return Optional.of(key);
       }
       for (JsonNode gvk : entry.getValue().path(GVK_EXTENSION)) {
-        if (name.equalsIgnoreCase(gvk.path("kind").asText())) {
+        if (name.equalsIgnoreCase(gvk.path("kind").asString())) {
           return Optional.of(key);
         }
       }
@@ -261,29 +261,29 @@ public class ExplainService {
     if (schema.path("x-kubernetes-int-or-string").asBoolean(false)) {
       return "IntOrString";
     }
-    if (schema.path("$ref").isTextual()) {
+    if (schema.path("$ref").isString()) {
       return "Object";
     }
-    String type = schema.path("type").asText(null);
+    String type = schema.path("type").asString(null);
     if (type == null) {
       return "Object"; // free-form (x-kubernetes-preserve-unknown-fields & co.)
     }
     return switch (type) {
       case "array" -> {
         JsonNode items = schema.path("items");
-        if (items.path("$ref").isTextual()) {
+        if (items.path("$ref").isString()) {
           yield "[]Object";
         }
-        String itemType = items.path("type").asText(null);
+        String itemType = items.path("type").asString(null);
         yield "[]" + (itemType != null ? itemType : "Object");
       }
       case "object" -> {
         JsonNode additional = schema.path("additionalProperties");
         if (additional.isObject()) {
-          if (additional.path("$ref").isTextual()) {
+          if (additional.path("$ref").isString()) {
             yield "map[string]Object";
           }
-          String valueType = additional.path("type").asText(null);
+          String valueType = additional.path("type").asString(null);
           yield "map[string]" + (valueType != null ? valueType : "Object");
         }
         yield "Object";
@@ -294,15 +294,15 @@ public class ExplainService {
 
   /** The {@code <name>} half of a {@code "#/definitions/<name>"} ref. */
   private static String refName(JsonNode ref) {
-    if (!ref.isTextual()) {
+    if (!ref.isString()) {
       return null;
     }
-    String value = ref.asText();
+    String value = ref.asString();
     return value.substring(value.lastIndexOf('/') + 1);
   }
 
   private static String text(JsonNode node) {
-    return node.isTextual() ? node.asText() : null;
+    return node.isString() ? node.asString() : null;
   }
 
   // ---- path drilling ------------------------------------------------------------

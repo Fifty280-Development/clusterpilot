@@ -20,8 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -39,7 +38,6 @@ import org.springframework.test.context.ActiveProfiles;
  * {@code ClusterAuthorizationInterceptor} already denies contexts outside the
  * caller's visible set; locally, an unconnected context is likewise a 404.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class DiffControllerIT {
@@ -73,7 +71,7 @@ class DiffControllerIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminA;
   private KubernetesClient adminB;
@@ -169,14 +167,14 @@ class DiffControllerIT {
         .as("GET diff 2xx (body: %s)", response.getBody())
         .isTrue();
     JsonNode source = response.getBody().get("source");
-    assertThat(source.get("context").asText()).isEqualTo("ctx-a");
-    assertThat(source.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(source.get("kind").asText()).isEqualTo("ConfigMap");
-    assertThat(source.get("name").asText()).isEqualTo("cm-src");
-    assertThat(source.get("yaml").asText()).contains("cm-src").contains("a: \"1\"");
+    assertThat(source.get("context").asString()).isEqualTo("ctx-a");
+    assertThat(source.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(source.get("kind").asString()).isEqualTo("ConfigMap");
+    assertThat(source.get("name").asString()).isEqualTo("cm-src");
+    assertThat(source.get("yaml").asString()).contains("cm-src").contains("a: \"1\"");
     JsonNode target = response.getBody().get("target");
-    assertThat(target.get("description").asText()).contains("cm-tgt");
-    assertThat(target.get("yaml").asText()).contains("cm-tgt").contains("a: \"9\"");
+    assertThat(target.get("description").asString()).contains("cm-tgt");
+    assertThat(target.get("yaml").asString()).contains("cm-tgt").contains("a: \"9\"");
   }
 
   /** REQ-103.2 gate: a target on a different connected cluster is honored. */
@@ -197,9 +195,9 @@ class DiffControllerIT {
         .as("cross-context diff 2xx (body: %s)", response.getBody())
         .isTrue();
     JsonNode target = response.getBody().get("target");
-    assertThat(target.get("description").asText()).contains("ctx-b");
-    assertThat(target.get("yaml").asText()).contains("cm-peer").contains("a: \"7\"");
-    assertThat(response.getBody().get("source").get("yaml").asText()).contains("a: \"1\"");
+    assertThat(target.get("description").asString()).contains("ctx-b");
+    assertThat(target.get("yaml").asString()).contains("cm-peer").contains("a: \"7\"");
+    assertThat(response.getBody().get("source").get("yaml").asString()).contains("a: \"1\"");
   }
 
   @Test
@@ -218,10 +216,10 @@ class DiffControllerIT {
         .as("last-applied diff 2xx (body: %s)", response.getBody())
         .isTrue();
     JsonNode target = response.getBody().get("target");
-    assertThat(target.get("yaml").asText())
+    assertThat(target.get("yaml").asString())
         .contains("a: \"1\"")
         .doesNotContain("{\"apiVersion\"");
-    assertThat(response.getBody().get("source").get("yaml").asText()).contains("a: \"2\"");
+    assertThat(response.getBody().get("source").get("yaml").asString()).contains("a: \"2\"");
   }
 
   /**
@@ -248,10 +246,10 @@ class DiffControllerIT {
     assertThat(flagged.getStatusCode().is2xxSuccessful())
         .as("flagged diff 2xx (body: %s)", flagged.getBody())
         .isTrue();
-    assertThat(flagged.getBody().get("source").get("yaml").asText())
+    assertThat(flagged.getBody().get("source").get("yaml").asString())
         .doesNotContain("track")
         .doesNotContain("labels");
-    assertThat(flagged.getBody().get("target").get("yaml").asText())
+    assertThat(flagged.getBody().get("target").get("yaml").asString())
         .doesNotContain("track")
         .doesNotContain("labels");
 
@@ -263,8 +261,8 @@ class DiffControllerIT {
             JsonNode.class);
 
     assertThat(plain.getStatusCode().is2xxSuccessful()).isTrue();
-    assertThat(plain.getBody().get("source").get("yaml").asText()).contains("track: \"src\"");
-    assertThat(plain.getBody().get("target").get("yaml").asText()).contains("track: \"tgt\"");
+    assertThat(plain.getBody().get("source").get("yaml").asString()).contains("track: \"src\"");
+    assertThat(plain.getBody().get("target").get("yaml").asString()).contains("track: \"tgt\"");
   }
 
   /**
@@ -292,8 +290,8 @@ class DiffControllerIT {
     assertThat(response.getStatusCode().is2xxSuccessful())
         .as("flagged last-applied diff 2xx (body: %s)", response.getBody())
         .isTrue();
-    String sourceYaml = response.getBody().get("source").get("yaml").asText();
-    String targetYaml = response.getBody().get("target").get("yaml").asText();
+    String sourceYaml = response.getBody().get("source").get("yaml").asString();
+    String targetYaml = response.getBody().get("target").get("yaml").asString();
     assertThat(sourceYaml).doesNotContain("track").doesNotContain("labels");
     assertThat(targetYaml)
         .doesNotContain("track")

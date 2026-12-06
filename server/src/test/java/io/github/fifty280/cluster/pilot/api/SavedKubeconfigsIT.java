@@ -16,8 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -44,7 +43,6 @@ import org.springframework.util.MultiValueMap;
  * leaked credential material. The store dir is a throwaway temp directory —
  * never the developer's real {@code ~/.clusterpilot/kubeconfigs}.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class SavedKubeconfigsIT {
@@ -135,7 +133,7 @@ class SavedKubeconfigsIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
 
   @BeforeEach
   void cleanStore() throws IOException {
@@ -193,7 +191,7 @@ class SavedKubeconfigsIT {
   private static Set<String> contextsOf(JsonNode entry) {
     Set<String> out = new LinkedHashSet<>();
     for (JsonNode context : entry.get("contexts")) {
-      out.add(context.asText());
+      out.add(context.asString());
     }
     return out;
   }
@@ -216,9 +214,9 @@ class SavedKubeconfigsIT {
     assertThat(fieldNames(entry))
         .as("uniform /start entry shape — metadata only")
         .containsExactlyInAnyOrder("name", "source", "addedAt", "contexts");
-    assertThat(entry.get("name").asText()).isEqualTo("web");
-    assertThat(entry.get("source").asText()).isEqualTo("private");
-    assertThat(entry.get("addedAt").asText()).isNotBlank();
+    assertThat(entry.get("name").asString()).isEqualTo("web");
+    assertThat(entry.get("source").asString()).isEqualTo("private");
+    assertThat(entry.get("addedAt").asString()).isNotBlank();
     assertThat(contextsOf(entry))
         .containsExactlyInAnyOrder("web-ctx", "web-ctx-second");
 
@@ -241,9 +239,9 @@ class SavedKubeconfigsIT {
     for (JsonNode entry : entries) {
       assertThat(fieldNames(entry))
           .containsExactlyInAnyOrder("name", "source", "addedAt", "contexts");
-      assertThat(entry.get("source").asText()).isEqualTo("private");
+      assertThat(entry.get("source").asString()).isEqualTo("private");
     }
-    JsonNode web = entries.get(0).get("name").asText().equals("web")
+    JsonNode web = entries.get(0).get("name").asString().equals("web")
         ? entries.get(0)
         : entries.get(1);
     assertThat(contextsOf(web)).containsExactlyInAnyOrder("web-ctx", "web-ctx-second");
@@ -300,7 +298,7 @@ class SavedKubeconfigsIT {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode entries = MAPPER.readTree(response.getBody());
     assertThat(entries).hasSize(1);
-    assertThat(entries.get(0).get("name").asText()).isEqualTo("poisoned");
+    assertThat(entries.get(0).get("name").asString()).isEqualTo("poisoned");
     assertThat(contextsOf(entries.get(0)))
         .as("a context with no name: contributes no names — never a null/NPE")
         .isEmpty();

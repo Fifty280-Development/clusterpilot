@@ -39,8 +39,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -61,7 +60,6 @@ import org.springframework.test.context.ActiveProfiles;
  * covered by {@code MutationPolicyIT} — these tests connect OPEN so the
  * interceptor passes and the actions actually reach the cluster.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class ActionServiceIT {
@@ -199,7 +197,7 @@ class ActionServiceIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -366,10 +364,10 @@ class ActionServiceIT {
     JsonNode sent = bodyOf(patches.get(patches.size() - 1));
     JsonNode annotation =
         sent.at("/spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt");
-    assertThat(annotation.isTextual())
+    assertThat(annotation.isString())
         .as("patch carries the restartedAt annotation (patch: %s)", sent)
         .isTrue();
-    assertThat(annotation.asText()).isNotBlank();
+    assertThat(annotation.asString()).isNotBlank();
 
     JsonNode live =
         JSON.valueToTree(
@@ -378,8 +376,8 @@ class ActionServiceIT {
                 .getTemplate()
                 .getMetadata()
                 .getAnnotations());
-    assertThat(live.get("kubectl.kubernetes.io/restartedAt").asText())
-        .isEqualTo(annotation.asText());
+    assertThat(live.get("kubectl.kubernetes.io/restartedAt").asString())
+        .isEqualTo(annotation.asString());
   }
 
   /** Restart requires a pod template — a Pod itself cannot be "rollout restarted". */
@@ -414,7 +412,7 @@ class ActionServiceIT {
         requestsTo("DELETE", "/apis/apps/v1/namespaces/team-a/deployments/" + name);
     assertThat(deletes).as("a DELETE request reached the API server").isNotEmpty();
     JsonNode deleteOptions = bodyOf(deletes.get(deletes.size() - 1));
-    assertThat(deleteOptions.get("propagationPolicy").asText())
+    assertThat(deleteOptions.get("propagationPolicy").asString())
         .as("DeleteOptions carry the requested policy (body: %s)", deleteOptions)
         .isEqualTo(policy);
   }
@@ -450,7 +448,7 @@ class ActionServiceIT {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     assertThat(response.getBody().get("success").asBoolean()).isFalse();
     assertThat(response.getBody().get("status").asInt()).isEqualTo(403);
-    assertThat(response.getBody().get("message").asText())
+    assertThat(response.getBody().get("message").asString())
         .contains("RBAC denied by test");
   }
 

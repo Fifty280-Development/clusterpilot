@@ -30,8 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -67,7 +66,6 @@ import org.springframework.util.MultiValueMap;
  *       collision case the flag calls out.
  * </ul>
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class AuthorizationScopingIT {
@@ -153,7 +151,7 @@ class AuthorizationScopingIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
   @Autowired VisibleContextCache visibleContexts;
 
@@ -332,7 +330,7 @@ class AuthorizationScopingIT {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     Set<String> names = new LinkedHashSet<>();
     for (JsonNode node : MAPPER.readTree(response.getBody())) {
-      names.add(node.get("name").asText());
+      names.add(node.get("name").asString());
     }
     return names;
   }
@@ -341,7 +339,7 @@ class AuthorizationScopingIT {
     assertThat(tableResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
     Set<String> names = new LinkedHashSet<>();
     for (JsonNode row : MAPPER.readTree(tableResponse.getBody()).get("rows")) {
-      names.add(row.get("name").asText());
+      names.add(row.get("name").asString());
     }
     return names;
   }
@@ -373,8 +371,8 @@ class AuthorizationScopingIT {
     while (System.nanoTime() < deadline) {
       JsonNode frame = client.pollFrame(Duration.ofMillis(250));
       if (frame != null
-          && "resource-delta".equals(frame.path("type").asText())
-          && name.equals(frame.path("payload").path("name").asText())) {
+          && "resource-delta".equals(frame.path("type").asString())
+          && name.equals(frame.path("payload").path("name").asString())) {
         return frame;
       }
     }
@@ -386,8 +384,8 @@ class AuthorizationScopingIT {
     long deadline = System.nanoTime() + window.toNanos();
     while (System.nanoTime() < deadline) {
       JsonNode frame = client.pollFrame(Duration.ofMillis(100));
-      if (frame != null && "resource-delta".equals(frame.path("type").asText())) {
-        String name = frame.path("payload").path("name").asText();
+      if (frame != null && "resource-delta".equals(frame.path("type").asString())) {
+        String name = frame.path("payload").path("name").asString();
         for (String denied : names) {
           assertThat(name)
               .as("client must not receive a delta for %s", denied)
@@ -491,12 +489,12 @@ class AuthorizationScopingIT {
     WsTestClient wsA = ws(USER_A, Map.of("groups", List.of("team-x")));
 
     wsA.send(subscribe("resources", "b-only-ctx", "configmaps"));
-    assertThat(wsA.nextFrame("error frame").path("type").asText())
+    assertThat(wsA.nextFrame("error frame").path("type").asString())
         .as("subscription naming an invisible context must be denied")
         .isEqualTo("error");
 
     wsA.send(subscribe("resources", "ctx", "configmaps"));
-    assertThat(wsA.nextFrame("subscribed ack").path("type").asText())
+    assertThat(wsA.nextFrame("subscribed ack").path("type").asString())
         .isEqualTo("subscribed");
   }
 
@@ -517,8 +515,8 @@ class AuthorizationScopingIT {
     WsTestClient wsB = ws(USER_B, Map.of("groups", List.of("team-y")));
     wsA.send(subscribe("resources", "ctx", "configmaps"));
     wsB.send(subscribe("resources", "ctx", "configmaps"));
-    assertThat(wsA.nextFrame("A subscribed").path("type").asText()).isEqualTo("subscribed");
-    assertThat(wsB.nextFrame("B subscribed").path("type").asText()).isEqualTo("subscribed");
+    assertThat(wsA.nextFrame("A subscribed").path("type").asString()).isEqualTo("subscribed");
+    assertThat(wsB.nextFrame("B subscribed").path("type").asString()).isEqualTo("subscribed");
 
     // Initial-list adds prove which cluster each user's deltas come from.
     nextDeltaNamed(wsA, "wsc-cm-a");
@@ -546,8 +544,8 @@ class AuthorizationScopingIT {
     WsTestClient wsB = ws(USER_B, Map.of("groups", List.of("team-y")));
     wsA.send(subscribe("resources", "shared-ctx", "configmaps"));
     wsB.send(subscribe("resources", "shared-ctx", "configmaps"));
-    assertThat(wsA.nextFrame("A subscribed").path("type").asText()).isEqualTo("subscribed");
-    assertThat(wsB.nextFrame("B subscribed").path("type").asText()).isEqualTo("subscribed");
+    assertThat(wsA.nextFrame("A subscribed").path("type").asString()).isEqualTo("subscribed");
+    assertThat(wsB.nextFrame("B subscribed").path("type").asString()).isEqualTo("subscribed");
 
     nextDeltaNamed(wsA, "shared-cm");
     nextDeltaNamed(wsB, "shared-cm");
@@ -561,14 +559,14 @@ class AuthorizationScopingIT {
     WsTestClient wsB = ws(USER_B, Map.of("groups", List.of("team-y")));
     wsA.send(subscribe("connection-status", null, null));
     wsB.send(subscribe("connection-status", null, null));
-    assertThat(wsA.nextFrame("A subscribed").path("type").asText()).isEqualTo("subscribed");
-    assertThat(wsB.nextFrame("B subscribed").path("type").asText()).isEqualTo("subscribed");
+    assertThat(wsA.nextFrame("A subscribed").path("type").asString()).isEqualTo("subscribed");
+    assertThat(wsB.nextFrame("B subscribed").path("type").asString()).isEqualTo("subscribed");
 
     connectAndTrack(userAHeaders(), "ctx");
 
     JsonNode frame = wsA.nextFrameOfType("connection-status");
-    assertThat(frame.path("context").asText()).isEqualTo("ctx");
-    assertThat(frame.path("payload").path("status").asText()).isEqualTo("CONNECTED");
+    assertThat(frame.path("context").asString()).isEqualTo("ctx");
+    assertThat(frame.path("payload").path("status").asString()).isEqualTo("CONNECTED");
 
     assertThat(wsB.pollFrame(Duration.ofSeconds(2)))
         .as("B must not observe A's personal connection lifecycle")
@@ -585,7 +583,7 @@ class AuthorizationScopingIT {
 
     WsTestClient wsA = ws(USER_A, Map.of("groups", List.of("team-x")));
     wsA.send(subscribe("resources", "rev-ctx", "configmaps"));
-    assertThat(wsA.nextFrame("A subscribed").path("type").asText()).isEqualTo("subscribed");
+    assertThat(wsA.nextFrame("A subscribed").path("type").asString()).isEqualTo("subscribed");
 
     configMap(sharedClient, "rev-ns", "rev-cm-1");
     nextDeltaNamed(wsA, "rev-cm-1");
@@ -606,7 +604,7 @@ class AuthorizationScopingIT {
 
     // And a fresh subscribe naming the revoked context is denied outright.
     wsA.send(subscribe("resources", "rev-ctx", "secrets"));
-    assertThat(wsA.nextFrameOfType("error").path("type").asText())
+    assertThat(wsA.nextFrameOfType("error").path("type").asString())
         .as("re-subscribing to a revoked context must be denied live, not ride the cache")
         .isEqualTo("error");
   }

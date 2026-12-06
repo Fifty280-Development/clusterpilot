@@ -41,8 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -67,7 +66,6 @@ import io.github.fifty280.cluster.pilot.cluster.CredentialSource;
  * read-only and locked-without-grant contexts deny it; pod-source
  * subscriptions stay plain reads.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 @Import(TestBeans.class)
@@ -113,7 +111,7 @@ class WorkloadLogIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
   @Autowired LogService logService;
 
@@ -331,8 +329,8 @@ class WorkloadLogIT {
       throws IOException {
     ws.send(subscription("subscribe", context, namespace, params));
     JsonNode ack = nextAck();
-    assertThat(ack.get("type").asText()).as("ack frame: %s", ack).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("logs");
+    assertThat(ack.get("type").asString()).as("ack frame: %s", ack).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("logs");
   }
 
   /**
@@ -349,7 +347,7 @@ class WorkloadLogIT {
         if (frame == null) {
           continue;
         }
-        String type = frame.path("type").asText();
+        String type = frame.path("type").asString();
         if (type.equals("subscribed") || type.equals("error")) {
           return frame;
         }
@@ -397,7 +395,7 @@ class WorkloadLogIT {
         continue;
       }
       JsonNode payload = frame.get("payload");
-      if ("log".equals(frame.path("type").asText())
+      if ("log".equals(frame.path("type").asString())
           && payload != null
           && !payload.hasNonNull("notice")) {
         lines.add(payload);
@@ -446,12 +444,12 @@ class WorkloadLogIT {
     JsonNode second = nextLine();
     assertThat(
             List.of(
-                first.get("payload").get("pod").asText(),
-                second.get("payload").get("pod").asText()))
+                first.get("payload").get("pod").asString(),
+                second.get("payload").get("pod").asString()))
         .containsExactlyInAnyOrder("web-0", "web-1");
     // Per-pod attribution: the frame kind slot also names the emitting pod.
     assertThat(
-            List.of(first.get("kind").asText(), second.get("kind").asText()))
+            List.of(first.get("kind").asString(), second.get("kind").asString()))
         .containsExactlyInAnyOrder("web-0", "web-1");
   }
 
@@ -511,7 +509,7 @@ class WorkloadLogIT {
             + tsLine("2026-11-15T10:00:01Z", "INFO web-1 second"));
 
     subscribe(ns, Map.of("source", "deployments", "name", "web"));
-    assertThat(nextLine().get("payload").get("pod").asText()).isEqualTo("web-0");
+    assertThat(nextLine().get("payload").get("pod").asString()).isEqualTo("web-0");
     long alreadyOpened = logService.streamsOpenedTotal();
 
     // A rollout mid-stream: web-0 is deleted, web-1 comes up ready.
@@ -520,8 +518,8 @@ class WorkloadLogIT {
 
     // The replacement joins the fan-in on the same channel...
     JsonNode joined = nextLine().get("payload");
-    assertThat(joined.get("pod").asText()).isEqualTo("web-1");
-    assertThat(joined.get("line").asText()).isEqualTo("INFO web-1 first");
+    assertThat(joined.get("pod").asString()).isEqualTo("web-1");
+    assertThat(joined.get("line").asString()).isEqualTo("INFO web-1 first");
     await(
         "exactly one new substream opened for the replacement",
         Duration.ofSeconds(10),
@@ -537,7 +535,7 @@ class WorkloadLogIT {
     // web-1's later lines.
     assertThat(logService.subscriptionCount()).isEqualTo(1);
     List<JsonNode> later = drainLines(Duration.ofSeconds(2));
-    assertThat(later.stream().map(p -> p.get("pod").asText()))
+    assertThat(later.stream().map(p -> p.get("pod").asString()))
         .contains("web-1")
         .doesNotContain("web-0");
   }
@@ -557,8 +555,8 @@ class WorkloadLogIT {
     subscribe(ns, Map.of("source", "jobs", "name", "migrate"));
 
     JsonNode line = nextLine().get("payload");
-    assertThat(line.get("pod").asText()).isEqualTo("migrate-abc");
-    assertThat(line.get("line").asText()).isEqualTo("INFO migrating");
+    assertThat(line.get("pod").asString()).isEqualTo("migrate-abc");
+    assertThat(line.get("line").asString()).isEqualTo("INFO migrating");
   }
 
   /**
@@ -577,15 +575,15 @@ class WorkloadLogIT {
     subscribe(ns, Map.of("source", "deployments", "name", "web"));
 
     JsonNode notice = nextNotice().get("payload");
-    assertThat(notice.get("notice").asText()).isEqualTo("no-ready-pods");
+    assertThat(notice.get("notice").asString()).isEqualTo("no-ready-pods");
 
     // The pod goes Ready — the UPDATE delta must open its substream.
     Pod ready = pod(ns, "web-0", selector, true);
     adminClient.pods().inNamespace(ns).resource(ready).update();
 
     JsonNode line = nextLine().get("payload");
-    assertThat(line.get("pod").asText()).isEqualTo("web-0");
-    assertThat(line.get("line").asText()).isEqualTo("INFO late line");
+    assertThat(line.get("pod").asString()).isEqualTo("web-0");
+    assertThat(line.get("line").asString()).isEqualTo("INFO late line");
   }
 
   /**
@@ -602,7 +600,7 @@ class WorkloadLogIT {
     subscribe(ns, Map.of("source", "cronjobs", "name", "nope"));
 
     JsonNode notice = nextNotice().get("payload");
-    assertThat(notice.get("notice").asText()).isEqualTo("invalid-request");
+    assertThat(notice.get("notice").asString()).isEqualTo("invalid-request");
     // The notice is emitted after start() unwinds — by then any attach
     // must already have been backed out.
     await(
@@ -636,7 +634,7 @@ class WorkloadLogIT {
     serveLog(ns, "web-0", tsLine("2026-11-15T10:00:01Z", "INFO second follow"));
 
     subscribe(ns, Map.of("source", "deployments", "name", "web"));
-    assertThat(nextLine().get("payload").get("line").asText())
+    assertThat(nextLine().get("payload").get("line").asString())
         .isEqualTo("INFO first follow");
     await(
         "first follow reached EOF and marked its stream ended",
@@ -650,8 +648,8 @@ class WorkloadLogIT {
     adminClient.pods().inNamespace(ns).resource(bumped).update();
 
     JsonNode line = nextLine().get("payload");
-    assertThat(line.get("pod").asText()).isEqualTo("web-0");
-    assertThat(line.get("line").asText()).isEqualTo("INFO second follow");
+    assertThat(line.get("pod").asString()).isEqualTo("web-0");
+    assertThat(line.get("line").asString()).isEqualTo("INFO second follow");
   }
 
   /**
@@ -676,7 +674,7 @@ class WorkloadLogIT {
     serveLog(ns, "db-0", tsLine("2026-11-15T10:00:01Z", "INFO generation two"));
 
     subscribe(ns, Map.of("source", "deployments", "name", "db"));
-    assertThat(nextLine().get("payload").get("line").asText())
+    assertThat(nextLine().get("payload").get("line").asString())
         .isEqualTo("INFO generation one");
     await(
         "first generation's follow ended",
@@ -689,8 +687,8 @@ class WorkloadLogIT {
     createPod(ns, "db-0", selector, true);
 
     JsonNode line = nextLine().get("payload");
-    assertThat(line.get("pod").asText()).isEqualTo("db-0");
-    assertThat(line.get("line").asText()).isEqualTo("INFO generation two");
+    assertThat(line.get("pod").asString()).isEqualTo("db-0");
+    assertThat(line.get("line").asString()).isEqualTo("INFO generation two");
   }
 
   // ---------------------------------------------------------- policy legs
@@ -705,8 +703,8 @@ class WorkloadLogIT {
         subscription(
             "subscribe", "ro", "ns", Map.of("source", "deployments", "name", "web")));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
-    assertThat(denial.at("/payload/message").asText()).contains("read-only");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
+    assertThat(denial.at("/payload/message").asString()).contains("read-only");
   }
 
   /** REQ-210.2 — an unknown context denies the workload subscribe outright. */
@@ -716,7 +714,7 @@ class WorkloadLogIT {
         subscription(
             "subscribe", "ghost", "ns", Map.of("source", "deployments", "name", "web")));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
   }
 
   /**
@@ -731,8 +729,8 @@ class WorkloadLogIT {
         subscription(
             "subscribe", "locked", "ns", Map.of("source", "deployments", "name", "web")));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
-    assertThat(denial.at("/payload/message").asText())
+    assertThat(denial.get("type").asString()).isEqualTo("error");
+    assertThat(denial.at("/payload/message").asString())
         .contains("locked")
         .contains("params." + LogChannelPolicy.GRANT_PARAM);
 
@@ -742,7 +740,7 @@ class WorkloadLogIT {
             "locked",
             "ns",
             Map.of("source", "deployments", "name", "web", "grant", "bogus")));
-    assertThat(ws.nextFrame("denial frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("denial frame").get("type").asString()).isEqualTo("error");
 
     String grant = unlock("locked");
     ws.send(
@@ -752,8 +750,8 @@ class WorkloadLogIT {
             "ns",
             Map.of("source", "deployments", "name", "web", "grant", grant)));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("logs");
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("logs");
   }
 
   /**
@@ -765,7 +763,7 @@ class WorkloadLogIT {
     ws.send(
         subscription("subscribe", "ro", "ns", Map.of("source", "pods", "name", "p")));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("logs");
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("logs");
   }
 }

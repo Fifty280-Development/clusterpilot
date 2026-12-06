@@ -41,8 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -70,7 +69,6 @@ import org.springframework.test.context.ActiveProfiles;
  * effect), while paths matching {@link #blockedEvictionSubstring} answer 429
  * {@code TooManyRequests} — the PDB-block response.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class NodeLifecycleIT {
@@ -208,7 +206,7 @@ class NodeLifecycleIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -347,7 +345,7 @@ class NodeLifecycleIT {
 
     ResponseEntity<JsonNode> cordon = postNode("node-cordon", "cordon", null);
     assertThat(cordon.getStatusCode()).as("cordon body: %s", cordon.getBody()).isEqualTo(HttpStatus.OK);
-    assertThat(cordon.getBody().get("action").asText()).isEqualTo("cordon");
+    assertThat(cordon.getBody().get("action").asString()).isEqualTo("cordon");
 
     List<RecordedRequest> patches = requestsTo("PATCH", "/api/v1/nodes/node-cordon");
     assertThat(patches).as("a PATCH request reached the API server").isNotEmpty();
@@ -413,7 +411,7 @@ class NodeLifecycleIT {
         requestsTo("POST", "/namespaces/team-a/pods/pod-a/eviction");
     assertThat(evictions).as("policy/v1 Eviction POST for pod-a").isNotEmpty();
     JsonNode evictionBody = bodyOf(evictions.get(evictions.size() - 1));
-    assertThat(evictionBody.at("/metadata/name").asText()).isEqualTo("pod-a");
+    assertThat(evictionBody.at("/metadata/name").asString()).isEqualTo("pod-a");
     assertThat(evictionBody.at("/deleteOptions/gracePeriodSeconds").asLong()).isEqualTo(5);
 
     assertThat(requestsTo("POST", "/pods/pod-ds/eviction"))
@@ -442,7 +440,7 @@ class NodeLifecycleIT {
     ResponseEntity<JsonNode> response = postNode("node-ds", "drain", Map.of());
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(response.getBody().get("error").asText()).contains("DaemonSet");
+    assertThat(response.getBody().get("error").asString()).contains("DaemonSet");
     assertThat(requestsTo("POST", "/eviction")).isEmpty();
     assertThat(pod("pod-ds2", "team-a")).isNotNull();
   }
@@ -494,7 +492,7 @@ class NodeLifecycleIT {
     assertThat(response.getStatusCode())
         .as("PDB block surfaces as 409 (body: %s)", response.getBody())
         .isEqualTo(HttpStatus.CONFLICT);
-    assertThat(response.getBody().get("error").asText()).contains("web-pdb");
+    assertThat(response.getBody().get("error").asString()).contains("web-pdb");
     // The blocked pod must still exist — an eviction denial is not a delete.
     assertThat(pod("pod-blocked", "team-a")).isNotNull();
   }
@@ -594,7 +592,7 @@ class NodeLifecycleIT {
             Map.of("add", List.of(Map.of("key", "k", "effect", "Sometimes"))));
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(response.getBody().get("error").asText()).contains("Sometimes");
+    assertThat(response.getBody().get("error").asString()).contains("Sometimes");
     assertThat(requestsTo("PATCH", "/api/v1/nodes/node-taint-bad")).isEmpty();
   }
 

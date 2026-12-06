@@ -32,8 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -48,7 +47,6 @@ import org.springframework.test.context.ActiveProfiles;
  * events only, and the kind's declared tab list — all served from the
  * informer cache.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class ResourceDetailIT {
@@ -89,7 +87,7 @@ class ResourceDetailIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -141,20 +139,20 @@ class ResourceDetailIT {
 
   private static JsonNode overviewField(JsonNode detail, String key) {
     return StreamSupport.stream(detail.get("overview").spliterator(), false)
-        .filter(f -> key.equals(f.get("key").asText()))
+        .filter(f -> key.equals(f.get("key").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no overview field " + key + " in " + detail));
   }
 
   private static List<String> eventNames(JsonNode detail) {
     return StreamSupport.stream(detail.get("events").spliterator(), false)
-        .map(e -> e.get("name").asText())
+        .map(e -> e.get("name").asString())
         .toList();
   }
 
   private static JsonNode conditionOf(JsonNode detail, String type) {
     return StreamSupport.stream(detail.get("conditions").spliterator(), false)
-        .filter(c -> type.equals(c.get("type").asText()))
+        .filter(c -> type.equals(c.get("type").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no condition " + type + " in " + detail));
   }
@@ -232,43 +230,43 @@ class ResourceDetailIT {
 
     JsonNode detail = detailAwaited("ctx", "pods", "team-a", "web-detail");
 
-    assertThat(detail.get("context").asText()).isEqualTo("ctx");
-    assertThat(detail.get("kind").asText()).isEqualTo("pods");
-    assertThat(detail.get("kindName").asText()).isEqualTo("Pod");
-    assertThat(detail.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(detail.get("name").asText()).isEqualTo("web-detail");
-    assertThat(detail.get("uid").asText()).isNotBlank();
+    assertThat(detail.get("context").asString()).isEqualTo("ctx");
+    assertThat(detail.get("kind").asString()).isEqualTo("pods");
+    assertThat(detail.get("kindName").asString()).isEqualTo("Pod");
+    assertThat(detail.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(detail.get("name").asString()).isEqualTo("web-detail");
+    assertThat(detail.get("uid").asString()).isNotBlank();
 
     // overview: labeled fields carrying the registry's typed cell values
     JsonNode status = overviewField(detail, "status").get("value");
-    assertThat(status.get("type").asText()).isEqualTo("status");
-    assertThat(status.get("value").asText()).isEqualTo("Running");
-    assertThat(overviewField(detail, "node").get("value").get("display").asText())
+    assertThat(status.get("type").asString()).isEqualTo("status");
+    assertThat(status.get("value").asString()).isEqualTo("Running");
+    assertThat(overviewField(detail, "node").get("value").get("display").asString())
         .isEqualTo("node-1");
-    assertThat(overviewField(detail, "name").get("label").asText()).isEqualTo("Name");
+    assertThat(overviewField(detail, "name").get("label").asString()).isEqualTo("Name");
 
     // yaml: parses as YAML and round-trips the object's identity
-    JsonNode parsed = parseYaml(detail.get("yaml").asText());
-    assertThat(parsed.get("kind").asText()).isEqualTo("Pod");
-    assertThat(parsed.get("metadata").get("name").asText()).isEqualTo("web-detail");
-    assertThat(parsed.get("metadata").get("namespace").asText()).isEqualTo("team-a");
+    JsonNode parsed = parseYaml(detail.get("yaml").asString());
+    assertThat(parsed.get("kind").asString()).isEqualTo("Pod");
+    assertThat(parsed.get("metadata").get("name").asString()).isEqualTo("web-detail");
+    assertThat(parsed.get("metadata").get("namespace").asString()).isEqualTo("team-a");
 
     // events: the involved-object event is present
     JsonNode event =
         StreamSupport.stream(detail.get("events").spliterator(), false)
-            .filter(e -> "evt-web-detail".equals(e.get("name").asText()))
+            .filter(e -> "evt-web-detail".equals(e.get("name").asString()))
             .findFirst()
             .orElseThrow(() -> new AssertionError("involved event missing: " + detail));
-    assertThat(event.get("type").asText()).isEqualTo("Warning");
-    assertThat(event.get("reason").asText()).isEqualTo("BackOff");
-    assertThat(event.get("message").asText()).isEqualTo("back-off restarting");
+    assertThat(event.get("type").asString()).isEqualTo("Warning");
+    assertThat(event.get("reason").asString()).isEqualTo("BackOff");
+    assertThat(event.get("message").asString()).isEqualTo("back-off restarting");
     assertThat(event.get("count").asInt()).isEqualTo(3);
-    assertThat(event.get("lastSeen").asText()).isEqualTo("2026-11-13T10:05:00Z");
-    assertThat(event.get("uid").asText()).isNotBlank();
+    assertThat(event.get("lastSeen").asString()).isEqualTo("2026-11-13T10:05:00Z");
+    assertThat(event.get("uid").asString()).isNotBlank();
 
     // tabs: the kind's declared tab list — pods get a logs tab
     assertThat(detail.get("tabs"))
-        .anySatisfy(t -> assertThat(t.asText()).isEqualTo("logs"));
+        .anySatisfy(t -> assertThat(t.asString()).isEqualTo("logs"));
   }
 
   @Test
@@ -296,16 +294,16 @@ class ResourceDetailIT {
 
     JsonNode detail = detailAwaited("ctx", "deployments", "team-b", "web-deploy");
 
-    assertThat(detail.get("kindName").asText()).isEqualTo("Deployment");
-    assertThat(detail.get("namespace").asText()).isEqualTo("team-b");
-    assertThat(overviewField(detail, "ready").get("value").get("display").asText())
+    assertThat(detail.get("kindName").asString()).isEqualTo("Deployment");
+    assertThat(detail.get("namespace").asString()).isEqualTo("team-b");
+    assertThat(overviewField(detail, "ready").get("value").get("display").asString())
         .isEqualTo("2/3");
-    JsonNode yaml = parseYaml(detail.get("yaml").asText());
-    assertThat(yaml.get("kind").asText()).isEqualTo("Deployment");
-    assertThat(yaml.get("metadata").get("name").asText()).isEqualTo("web-deploy");
+    JsonNode yaml = parseYaml(detail.get("yaml").asString());
+    assertThat(yaml.get("kind").asString()).isEqualTo("Deployment");
+    assertThat(yaml.get("metadata").get("name").asString()).isEqualTo("web-deploy");
     assertThat(detail.get("events")).isNotNull();
     assertThat(detail.get("tabs"))
-        .anySatisfy(t -> assertThat(t.asText()).isEqualTo("pods"));
+        .anySatisfy(t -> assertThat(t.asString()).isEqualTo("pods"));
   }
 
   @Test
@@ -358,23 +356,23 @@ class ResourceDetailIT {
     // metadata: labels, annotations, ownerReferences, creationTimestamp
     JsonNode meta = detail.get("metadata");
     assertThat(meta).as("metadata block in %s", detail).isNotNull();
-    assertThat(meta.get("labels").get("app").asText()).isEqualTo("web");
-    assertThat(meta.get("annotations").get("team").asText()).isEqualTo("platform");
-    assertThat(meta.get("creationTimestamp").asText()).isNotBlank();
+    assertThat(meta.get("labels").get("app").asString()).isEqualTo("web");
+    assertThat(meta.get("annotations").get("team").asString()).isEqualTo("platform");
+    assertThat(meta.get("creationTimestamp").asString()).isNotBlank();
     JsonNode owner = meta.get("ownerReferences").get(0);
-    assertThat(owner.get("kind").asText()).isEqualTo("ReplicaSet");
-    assertThat(owner.get("name").asText()).isEqualTo("web-rs-abc");
-    assertThat(owner.get("uid").asText()).isEqualTo("rs-uid-1");
+    assertThat(owner.get("kind").asString()).isEqualTo("ReplicaSet");
+    assertThat(owner.get("name").asString()).isEqualTo("web-rs-abc");
+    assertThat(owner.get("uid").asString()).isEqualTo("rs-uid-1");
     assertThat(owner.get("controller").asBoolean()).isTrue();
 
     // conditions: the generic /status/conditions read mirrors the pod's
     JsonNode ready = conditionOf(detail, "Ready");
-    assertThat(ready.get("status").asText()).isEqualTo("False");
-    assertThat(ready.get("reason").asText()).isEqualTo("ContainersNotReady");
-    assertThat(ready.get("message").asText())
+    assertThat(ready.get("status").asString()).isEqualTo("False");
+    assertThat(ready.get("reason").asString()).isEqualTo("ContainersNotReady");
+    assertThat(ready.get("message").asString())
         .isEqualTo("containers with unready status: [app]");
-    assertThat(ready.get("lastTransitionTime").asText()).isEqualTo("2026-11-17T09:01:00Z");
-    assertThat(conditionOf(detail, "PodScheduled").get("status").asText()).isEqualTo("True");
+    assertThat(ready.get("lastTransitionTime").asString()).isEqualTo("2026-11-17T09:01:00Z");
+    assertThat(conditionOf(detail, "PodScheduled").get("status").asString()).isEqualTo("True");
   }
 
   @Test
@@ -429,17 +427,17 @@ class ResourceDetailIT {
     assertThat(containers).hasSize(2);
 
     JsonNode app = containers.get(0);
-    assertThat(app.get("name").asText()).isEqualTo("app");
-    assertThat(app.get("image").asText()).isEqualTo("nginx:1.27");
+    assertThat(app.get("name").asString()).isEqualTo("app");
+    assertThat(app.get("image").asString()).isEqualTo("nginx:1.27");
     assertThat(app.get("ready").asBoolean()).isTrue();
     assertThat(app.get("restarts").asInt()).isEqualTo(3);
-    assertThat(app.get("requests").get("cpu").asText()).isEqualTo("100m");
-    assertThat(app.get("limits").get("memory").asText()).isEqualTo("128Mi");
+    assertThat(app.get("requests").get("cpu").asString()).isEqualTo("100m");
+    assertThat(app.get("limits").get("memory").asString()).isEqualTo("128Mi");
 
     // no status for a container → ready=false, restarts=0 (joined by name)
     JsonNode sidecar = containers.get(1);
-    assertThat(sidecar.get("name").asText()).isEqualTo("sidecar");
-    assertThat(sidecar.get("image").asText()).isEqualTo("envoyproxy/envoy:v1.30");
+    assertThat(sidecar.get("name").asString()).isEqualTo("sidecar");
+    assertThat(sidecar.get("image").asString()).isEqualTo("envoyproxy/envoy:v1.30");
     assertThat(sidecar.get("ready").asBoolean()).isFalse();
     assertThat(sidecar.get("restarts").asInt()).isEqualTo(0);
   }
@@ -469,7 +467,7 @@ class ResourceDetailIT {
 
     JsonNode detail = detailAwaited("ctx", "deployments", "team-b", "web-sel");
 
-    assertThat(detail.get("sections").get("selector").asText()).isEqualTo("app=web");
+    assertThat(detail.get("sections").get("selector").asString()).isEqualTo("app=web");
   }
 
   @Test
@@ -504,22 +502,22 @@ class ResourceDetailIT {
     JsonNode detail = detailAwaited("ctx", "services", "team-a", "web-svc");
 
     JsonNode sections = detail.get("sections");
-    assertThat(sections.get("type").asText()).isEqualTo("ClusterIP");
-    assertThat(sections.get("clusterIP").asText()).isEqualTo("10.96.0.42");
+    assertThat(sections.get("type").asString()).isEqualTo("ClusterIP");
+    assertThat(sections.get("clusterIP").asString()).isEqualTo("10.96.0.42");
     JsonNode ports = sections.get("ports");
     assertThat(ports).hasSize(2);
     JsonNode http = ports.get(0);
-    assertThat(http.get("name").asText()).isEqualTo("http");
+    assertThat(http.get("name").asString()).isEqualTo("http");
     assertThat(http.get("port").asInt()).isEqualTo(80);
-    assertThat(http.get("targetPort").asText()).isEqualTo("8080");
-    assertThat(http.get("protocol").asText()).isEqualTo("TCP");
+    assertThat(http.get("targetPort").asString()).isEqualTo("8080");
+    assertThat(http.get("protocol").asString()).isEqualTo("TCP");
     JsonNode https = ports.get(1);
-    assertThat(https.get("name").asText()).isEqualTo("https");
+    assertThat(https.get("name").asString()).isEqualTo("https");
     assertThat(https.get("port").asInt()).isEqualTo(443);
 
     // services declare the endpoints related-tab (ConOps D5)
     assertThat(detail.get("tabs"))
-        .anySatisfy(t -> assertThat(t.asText()).isEqualTo("endpoints"));
+        .anySatisfy(t -> assertThat(t.asString()).isEqualTo("endpoints"));
   }
 
   @Test
@@ -553,16 +551,16 @@ class ResourceDetailIT {
     JsonNode detail = detailAwaited("ctx", "nodes", "_all", "node-cap");
 
     JsonNode sections = detail.get("sections");
-    assertThat(sections.get("capacity").get("cpu").asText()).isEqualTo("4");
-    assertThat(sections.get("capacity").get("memory").asText()).isEqualTo("16Gi");
-    assertThat(sections.get("allocatable").get("cpu").asText()).isEqualTo("3800m");
+    assertThat(sections.get("capacity").get("cpu").asString()).isEqualTo("4");
+    assertThat(sections.get("capacity").get("memory").asString()).isEqualTo("16Gi");
+    assertThat(sections.get("allocatable").get("cpu").asString()).isEqualTo("3800m");
     JsonNode address = sections.get("addresses").get(0);
-    assertThat(address.get("type").asText()).isEqualTo("InternalIP");
-    assertThat(address.get("address").asText()).isEqualTo("10.0.0.10");
+    assertThat(address.get("type").asString()).isEqualTo("InternalIP");
+    assertThat(address.get("address").asString()).isEqualTo("10.0.0.10");
     JsonNode taint = sections.get("taints").get(0);
-    assertThat(taint.get("key").asText()).isEqualTo("dedicated");
-    assertThat(taint.get("value").asText()).isEqualTo("gpu");
-    assertThat(taint.get("effect").asText()).isEqualTo("NoSchedule");
+    assertThat(taint.get("key").asString()).isEqualTo("dedicated");
+    assertThat(taint.get("value").asString()).isEqualTo("gpu");
+    assertThat(taint.get("effect").asString()).isEqualTo("NoSchedule");
   }
 
   @Test
@@ -604,9 +602,9 @@ class ResourceDetailIT {
         .create();
 
     JsonNode detail = detailAwaited("ctx", "nodes", "_all", "node-1");
-    assertThat(detail.get("kindName").asText()).isEqualTo("Node");
+    assertThat(detail.get("kindName").asString()).isEqualTo("Node");
     assertThat(detail.get("namespace").isNull()).isTrue();
-    assertThat(detail.get("name").asText()).isEqualTo("node-1");
+    assertThat(detail.get("name").asString()).isEqualTo("node-1");
 
     // metadata block present with empty maps/lists; no status.conditions ->
     // empty conditions array (absent -> empty list, not an error)

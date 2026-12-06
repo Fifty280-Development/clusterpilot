@@ -339,13 +339,13 @@ public class PrometheusMetricsClient {
       throw new MetricsUnavailableException("Prometheus returned an unreadable response");
     }
     JsonNode status = root.get("status");
-    if (status != null && !"success".equals(status.asText())) {
+    if (status != null && !"success".equals(status.asString())) {
       throw new MetricsUnavailableException(
-          "Prometheus reported " + root.path("error").asText("an error"));
+          "Prometheus reported " + root.path("error").asString("an error"));
     }
     JsonNode data = root.get("data");
     JsonNode resultType = data != null ? data.get("resultType") : null;
-    if (resultType == null || !"vector".equals(resultType.asText())) {
+    if (resultType == null || !"vector".equals(resultType.asString())) {
       throw new MetricsUnavailableException(
           "Prometheus query returned a non-vector resultType");
     }
@@ -392,11 +392,11 @@ public class PrometheusMetricsClient {
   /** The instant vector's {@code [timestamp, "value"]} sample value; null when malformed. */
   private static Double vectorValue(JsonNode sample) {
     JsonNode value = sample.get("value");
-    if (value == null || !value.isArray() || value.size() < 2 || !value.get(1).isTextual()) {
+    if (value == null || !value.isArray() || value.size() < 2 || !value.get(1).isString()) {
       return null;
     }
     try {
-      double v = Double.parseDouble(value.get(1).asText());
+      double v = Double.parseDouble(value.get(1).asString());
       return Double.isFinite(v) ? v : null;
     } catch (NumberFormatException e) {
       return null;
@@ -406,7 +406,7 @@ public class PrometheusMetricsClient {
   private static String label(JsonNode sample, String name) {
     JsonNode metric = sample.get("metric");
     JsonNode label = metric != null ? metric.get(name) : null;
-    return label != null && label.isTextual() ? label.asText() : null;
+    return label != null && label.isString() ? label.asString() : null;
   }
 
   /** cpuMillicores: cores × 1000, rounded like {@code MetricsService.cpuMillis}. */

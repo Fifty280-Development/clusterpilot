@@ -53,15 +53,11 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     implementation "io.fabric8:kubernetes-client:${fabric8Version}"
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
+    implementation 'org.jspecify:jspecify'
 
     runtimeOnly 'com.h2database:h2'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    // Boot 4 modularized: TestRestTemplate moved to
-    // org.springframework.boot.resttestclient.TestRestTemplate.
-    testImplementation 'org.springframework.boot:spring-boot-resttestclient'
-    // TestRestTemplate's RestTemplateBuilder dep lives in this Boot 4 module.
-    testImplementation 'org.springframework.boot:spring-boot-restclient'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.assertj:assertj-core'
     testImplementation "io.fabric8:kubernetes-server-mock:${fabric8Version}"

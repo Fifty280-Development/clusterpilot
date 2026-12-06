@@ -29,8 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -46,7 +45,6 @@ import org.springframework.test.context.ActiveProfiles;
  * reason?, evaluationError?}}. Error gates: 400 on a missing verb/resource,
  * 404 on an unknown context, upstream non-4xx → 502 (standard 4xx mirrored).
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class CanIControllerIT {
@@ -155,7 +153,7 @@ class CanIControllerIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   @BeforeEach
   void connectCluster() {
@@ -221,7 +219,7 @@ class CanIControllerIT {
         .isEqualTo(HttpStatus.OK);
     JsonNode verdict = response.getBody();
     assertThat(verdict.get("allowed").asBoolean()).isTrue();
-    assertThat(verdict.get("reason").asText()).isEqualTo("RBAC: allowed by test");
+    assertThat(verdict.get("reason").asString()).isEqualTo("RBAC: allowed by test");
     assertThat(verdict.has("evaluationError"))
         .as("absent evaluationError is omitted (NON_NULL)")
         .isFalse();
@@ -230,11 +228,11 @@ class CanIControllerIT {
         .as("a SelfSubjectAccessReview POST reached the API server")
         .isNotEmpty();
     JsonNode attributes = SSAR_BODIES.peek().at("/spec/resourceAttributes");
-    assertThat(attributes.get("verb").asText()).isEqualTo("get");
-    assertThat(attributes.get("resource").asText()).isEqualTo("pods");
-    assertThat(attributes.get("subresource").asText()).isEqualTo("log");
-    assertThat(attributes.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(attributes.get("name").asText()).isEqualTo("web-1");
+    assertThat(attributes.get("verb").asString()).isEqualTo("get");
+    assertThat(attributes.get("resource").asString()).isEqualTo("pods");
+    assertThat(attributes.get("subresource").asString()).isEqualTo("log");
+    assertThat(attributes.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(attributes.get("name").asString()).isEqualTo("web-1");
   }
 
   /** A denied verdict passes through verbatim: allowed:false + reason + evaluationError. */
@@ -248,13 +246,13 @@ class CanIControllerIT {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     JsonNode verdict = response.getBody();
     assertThat(verdict.get("allowed").asBoolean()).isFalse();
-    assertThat(verdict.get("reason").asText()).isEqualTo("RBAC: user cannot list pods");
-    assertThat(verdict.get("evaluationError").asText()).isEqualTo("authorizer unavailable");
+    assertThat(verdict.get("reason").asString()).isEqualTo("RBAC: user cannot list pods");
+    assertThat(verdict.get("evaluationError").asString()).isEqualTo("authorizer unavailable");
 
     // Optional attributes not given are absent/blank in the review spec.
     JsonNode attributes = SSAR_BODIES.peek().at("/spec/resourceAttributes");
-    assertThat(attributes.path("subresource").isTextual()).isFalse();
-    assertThat(attributes.path("name").isTextual()).isFalse();
+    assertThat(attributes.path("subresource").isString()).isFalse();
+    assertThat(attributes.path("name").isString()).isFalse();
   }
 
   /** REQ-906.1 gate: missing verb or resource is a 400 with {"error": …}. */
@@ -262,11 +260,11 @@ class CanIControllerIT {
   void missingVerbOrResourceRejected() {
     ResponseEntity<JsonNode> noVerb = canI("?resource=pods");
     assertThat(noVerb.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(noVerb.getBody().get("error").asText()).contains("verb");
+    assertThat(noVerb.getBody().get("error").asString()).contains("verb");
 
     ResponseEntity<JsonNode> noResource = canI("?verb=get");
     assertThat(noResource.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(noResource.getBody().get("error").asText()).contains("resource");
+    assertThat(noResource.getBody().get("error").asString()).contains("resource");
 
     assertThat(SSAR_BODIES)
         .as("a rejected request must never reach the API server")
@@ -280,7 +278,7 @@ class CanIControllerIT {
         rest.getForEntity(
             url("/api/clusters/ghost/can-i?verb=get&resource=pods"), JsonNode.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(response.getBody().get("error").asText()).contains("ghost");
+    assertThat(response.getBody().get("error").asString()).contains("ghost");
   }
 
   /** REQ-906.1 gate: an upstream non-4xx becomes 502. */

@@ -265,8 +265,8 @@ class LogServiceIT {
   private void subscribe(String namespace, Map<String, Object> params) throws IOException {
     ws.send(subscription("subscribe", namespace, params));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("logs");
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("logs");
   }
 
   /** Next {@code log} frame carrying a real line (notices are skipped). */
@@ -305,7 +305,7 @@ class LogServiceIT {
         continue;
       }
       JsonNode payload = frame.get("payload");
-      if ("log".equals(frame.path("type").asText())
+      if ("log".equals(frame.path("type").asString())
           && payload != null
           && !payload.hasNonNull("notice")) {
         lines.add(payload);
@@ -342,13 +342,13 @@ class LogServiceIT {
     for (int i = 0; i < 3; i++) {
       lines.add(nextLine().get("payload"));
     }
-    assertThat(lines.stream().map(p -> p.get("pod").asText()))
+    assertThat(lines.stream().map(p -> p.get("pod").asString()))
         .containsExactlyInAnyOrder("web-0", "web-1", "web-2");
     // Per-pod attribution: the frame's kind slot names the emitting pod and
     // the payload repeats it alongside its container.
     for (JsonNode ignored : lines) {
-      assertThat(ignored.get("pod").asText()).startsWith("web-");
-      assertThat(ignored.get("container").asText()).isEqualTo("app");
+      assertThat(ignored.get("pod").asString()).startsWith("web-");
+      assertThat(ignored.get("container").asString()).isEqualTo("app");
     }
 
     // Non-ready / unselected pods never open a stream — assert at service
@@ -356,8 +356,8 @@ class LogServiceIT {
     // EOF fast, so the openStreamCount gauge may already be back at zero.
     assertThat(drainLines(Duration.ofSeconds(1)))
         .as("no lines from unready/unselected pods")
-        .noneMatch(p -> "web-down".equals(p.get("pod").asText()))
-        .noneMatch(p -> "unrelated".equals(p.get("pod").asText()));
+        .noneMatch(p -> "web-down".equals(p.get("pod").asString()))
+        .noneMatch(p -> "unrelated".equals(p.get("pod").asString()));
     assertThat(logService.streamsOpenedTotal() - alreadyOpened)
         .as("exactly the three ready, selected pods opened streams")
         .isEqualTo(3);
@@ -378,9 +378,9 @@ class LogServiceIT {
     subscribe(ns, Map.of("source", "pods", "name", "p", "level", "warn"));
 
     List<JsonNode> lines = drainLines(Duration.ofSeconds(3));
-    assertThat(lines.stream().map(p -> p.get("line").asText()))
+    assertThat(lines.stream().map(p -> p.get("line").asString()))
         .containsExactlyInAnyOrder("WARN something smells", "ERROR it broke");
-    assertThat(lines.stream().map(p -> p.get("level").asText()))
+    assertThat(lines.stream().map(p -> p.get("level").asString()))
         .containsExactlyInAnyOrder("WARN", "ERROR");
   }
 
@@ -406,7 +406,7 @@ class LogServiceIT {
             "until", "2026-11-13T10:00:10Z"));
 
     List<JsonNode> lines = drainLines(Duration.ofSeconds(3));
-    assertThat(lines.stream().map(p -> p.get("line").asText()))
+    assertThat(lines.stream().map(p -> p.get("line").asString()))
         .containsExactlyInAnyOrder(
             "INFO request timeout on /api", "WARN user timeout retrying");
   }
@@ -428,7 +428,7 @@ class LogServiceIT {
     List<Long> seqs = new ArrayList<>();
     for (int i = 0; i < 10; i++) {
       JsonNode payload = nextLine().get("payload");
-      seen.add(payload.get("line").asText());
+      seen.add(payload.get("line").asString());
       seqs.add(payload.get("seq").asLong());
     }
     for (int i = 0; i < 10; i++) {
@@ -470,7 +470,7 @@ class LogServiceIT {
     subscribe(ns, Map.of("source", "pods", "name", "p", "tail", 999999));
 
     JsonNode payload = nextLine().get("payload");
-    assertThat(payload.get("line").asText()).isEqualTo("INFO only");
+    assertThat(payload.get("line").asString()).isEqualTo("INFO only");
 
     RecordedRequest logRequest = null;
     long deadline = System.nanoTime() + timeout(Duration.ofSeconds(5)).toNanos();
@@ -519,11 +519,11 @@ class LogServiceIT {
     subscribe(ns, Map.of("source", "pods", "name", "p"));
 
     JsonNode line = nextLine().get("payload");
-    assertThat(line.get("line").asText()).isEqualTo("INFO only line");
+    assertThat(line.get("line").asString()).isEqualTo("INFO only line");
 
     JsonNode notice = nextNotice().get("payload");
-    assertThat(notice.get("notice").asText()).isEqualTo("stream-ended");
-    assertThat(notice.get("pod").asText()).isEqualTo("p");
+    assertThat(notice.get("notice").asString()).isEqualTo("stream-ended");
+    assertThat(notice.get("pod").asString()).isEqualTo("p");
   }
 
   @Test
@@ -535,6 +535,6 @@ class LogServiceIT {
     subscribe(ns, Map.of("source", "deployments", "name", "web"));
 
     JsonNode notice = nextNotice().get("payload");
-    assertThat(notice.get("notice").asText()).isEqualTo("no-ready-pods");
+    assertThat(notice.get("notice").asString()).isEqualTo("no-ready-pods");
   }
 }

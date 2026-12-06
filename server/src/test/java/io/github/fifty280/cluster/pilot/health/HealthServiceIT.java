@@ -28,8 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -43,7 +42,6 @@ import org.springframework.test.context.ActiveProfiles;
  * sections. {@code GET /api/clusters/{ctx}/health[?namespace=…]} — distinct
  * from the {@code /api/health} liveness probe.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class HealthServiceIT {
@@ -84,7 +82,7 @@ class HealthServiceIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -122,7 +120,7 @@ class HealthServiceIT {
 
   private static JsonNode section(JsonNode summary, String category) {
     return StreamSupport.stream(summary.get("sections").spliterator(), false)
-        .filter(s -> category.equals(s.get("category").asText()))
+        .filter(s -> category.equals(s.get("category").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no section " + category + " in " + summary));
   }
@@ -134,7 +132,7 @@ class HealthServiceIT {
 
   private static JsonNode card(JsonNode summary, String kind) {
     return StreamSupport.stream(summary.get("kinds").spliterator(), false)
-        .filter(c -> kind.equals(c.get("kind").asText()))
+        .filter(c -> kind.equals(c.get("kind").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no kind card " + kind + " in " + summary));
   }
@@ -157,7 +155,7 @@ class HealthServiceIT {
 
   private static JsonNode itemNamed(JsonNode summary, String category, String name) {
     return items(summary, category).stream()
-        .filter(i -> name.equals(i.get("name").asText()))
+        .filter(i -> name.equals(i.get("name").asString()))
         .findFirst()
         .orElseThrow(
             () -> new AssertionError("no " + category + " item named " + name + " in " + summary));
@@ -172,7 +170,7 @@ class HealthServiceIT {
         () -> {
           summary[0] = health("ctx", namespace);
           return items(summary[0], category).stream()
-              .anyMatch(i -> name.equals(i.get("name").asText()));
+              .anyMatch(i -> name.equals(i.get("name").asString()));
         });
     return summary[0];
   }
@@ -237,17 +235,17 @@ class HealthServiceIT {
         .create();
 
     JsonNode summary = healthAwaitingItem(null, "failing-pods", "bad-pod");
-    assertThat(summary.get("context").asText()).isEqualTo("ctx");
+    assertThat(summary.get("context").asString()).isEqualTo("ctx");
 
     JsonNode item = itemNamed(summary, "failing-pods", "bad-pod");
-    assertThat(item.get("context").asText()).isEqualTo("ctx");
-    assertThat(item.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(item.get("kind").asText()).isEqualTo("pods");
-    assertThat(item.get("severity").asText()).isEqualTo("critical");
-    assertThat(item.get("reason").asText()).contains("CrashLoopBackOff");
+    assertThat(item.get("context").asString()).isEqualTo("ctx");
+    assertThat(item.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(item.get("kind").asString()).isEqualTo("pods");
+    assertThat(item.get("severity").asString()).isEqualTo("critical");
+    assertThat(item.get("reason").asString()).contains("CrashLoopBackOff");
 
     assertThat(items(summary, "failing-pods").stream()
-            .noneMatch(i -> "good-pod".equals(i.get("name").asText())))
+            .noneMatch(i -> "good-pod".equals(i.get("name").asString())))
         .as("healthy pod is not a health item")
         .isTrue();
   }
@@ -293,11 +291,11 @@ class HealthServiceIT {
     JsonNode summary = healthAwaitingItem(null, "broken-deployments", "broken");
 
     JsonNode item = itemNamed(summary, "broken-deployments", "broken");
-    assertThat(item.get("context").asText()).isEqualTo("ctx");
-    assertThat(item.get("namespace").asText()).isEqualTo("team-b");
-    assertThat(item.get("kind").asText()).isEqualTo("deployments");
-    assertThat(item.get("severity").asText()).isEqualTo("critical");
-    assertThat(item.get("reason").asText()).isNotBlank();
+    assertThat(item.get("context").asString()).isEqualTo("ctx");
+    assertThat(item.get("namespace").asString()).isEqualTo("team-b");
+    assertThat(item.get("kind").asString()).isEqualTo("deployments");
+    assertThat(item.get("severity").asString()).isEqualTo("critical");
+    assertThat(item.get("reason").asString()).isNotBlank();
   }
 
   @Test
@@ -341,15 +339,15 @@ class HealthServiceIT {
     JsonNode summary = healthAwaitingItem(null, "warning-events", "warn-evt");
 
     JsonNode item = itemNamed(summary, "warning-events", "warn-evt");
-    assertThat(item.get("context").asText()).isEqualTo("ctx");
-    assertThat(item.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(item.get("kind").asText()).isEqualTo("events");
-    assertThat(item.get("severity").asText()).isEqualTo("warning");
-    assertThat(item.get("reason").asText()).isEqualTo("FailedScheduling");
-    assertThat(item.get("message").asText()).contains("nodes are available");
+    assertThat(item.get("context").asString()).isEqualTo("ctx");
+    assertThat(item.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(item.get("kind").asString()).isEqualTo("events");
+    assertThat(item.get("severity").asString()).isEqualTo("warning");
+    assertThat(item.get("reason").asString()).isEqualTo("FailedScheduling");
+    assertThat(item.get("message").asString()).contains("nodes are available");
 
     assertThat(items(summary, "warning-events").stream()
-            .noneMatch(i -> "normal-evt".equals(i.get("name").asText())))
+            .noneMatch(i -> "normal-evt".equals(i.get("name").asString())))
         .as("Normal events are not health items")
         .isTrue();
   }
@@ -380,7 +378,7 @@ class HealthServiceIT {
         .forEach(e -> adminClient.v1().events().inAnyNamespace().resource(e).delete());
 
     JsonNode summary = health("ctx", null);
-    assertThat(summary.get("context").asText()).isEqualTo("ctx");
+    assertThat(summary.get("context").asString()).isEqualTo("ctx");
     for (String category :
         List.of("failing-pods", "broken-deployments", "warning-events")) {
       assertThat(items(summary, category))
@@ -416,9 +414,9 @@ class HealthServiceIT {
 
     JsonNode summary = healthAwaitingItem("team-a", "failing-pods", "bad-team-a");
     assertThat(items(summary, "failing-pods"))
-        .allSatisfy(i -> assertThat(i.get("namespace").asText()).isEqualTo("team-a"));
+        .allSatisfy(i -> assertThat(i.get("namespace").asString()).isEqualTo("team-a"));
     assertThat(items(summary, "failing-pods").stream()
-            .noneMatch(i -> "bad-team-b".equals(i.get("name").asText())))
+            .noneMatch(i -> "bad-team-b".equals(i.get("name").asString())))
         .as("other namespaces filtered out")
         .isTrue();
   }
@@ -547,7 +545,7 @@ class HealthServiceIT {
     // Every scanned kind is present, even with zero resources.
     assertThat(
             StreamSupport.stream(summary.get("kinds").spliterator(), false)
-                .map(c -> c.get("kind").asText())
+                .map(c -> c.get("kind").asString())
                 .toList())
         .contains(
             "pods",

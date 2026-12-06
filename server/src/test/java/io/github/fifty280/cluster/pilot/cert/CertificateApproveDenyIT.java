@@ -36,8 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -65,7 +64,6 @@ import org.springframework.test.context.ActiveProfiles;
  * stubs (the {@code DebugContainerIT} pattern) while the request bodies are
  * asserted via {@link #REQUEST_BODIES}.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class CertificateApproveDenyIT {
@@ -144,7 +142,7 @@ class CertificateApproveDenyIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient adminClient;
 
@@ -268,11 +266,11 @@ class CertificateApproveDenyIT {
     assertThat(conditions.isArray()).isTrue();
     assertThat(conditions).hasSize(1);
     JsonNode condition = conditions.get(0);
-    assertThat(condition.get("type").asText()).isEqualTo("Approved");
-    assertThat(condition.get("status").asText()).isEqualTo("True");
-    assertThat(condition.get("reason").asText()).isEqualTo("AdminOK");
-    assertThat(condition.get("message").asText()).isEqualTo("approved by ops");
-    assertThat(condition.get("lastUpdateTime").asText()).isNotBlank();
+    assertThat(condition.get("type").asString()).isEqualTo("Approved");
+    assertThat(condition.get("status").asString()).isEqualTo("True");
+    assertThat(condition.get("reason").asString()).isEqualTo("AdminOK");
+    assertThat(condition.get("message").asString()).isEqualTo("approved by ops");
+    assertThat(condition.get("lastUpdateTime").asString()).isNotBlank();
   }
 
   /** Deny issues the same approval-subresource PATCH with a Denied condition. */
@@ -289,8 +287,8 @@ class CertificateApproveDenyIT {
     String key = "PATCH " + approvalPath("csr-deny");
     await("approval PATCH recorded", TIMEOUT, () -> REQUEST_BODIES.containsKey(key));
     JsonNode condition = patchBody(key).at("/status/conditions").get(0);
-    assertThat(condition.get("type").asText()).isEqualTo("Denied");
-    assertThat(condition.get("status").asText()).isEqualTo("True");
+    assertThat(condition.get("type").asString()).isEqualTo("Denied");
+    assertThat(condition.get("status").asString()).isEqualTo("True");
   }
 
   /**
@@ -317,8 +315,8 @@ class CertificateApproveDenyIT {
     await("approval PATCH recorded", TIMEOUT, () -> REQUEST_BODIES.containsKey(key));
     JsonNode conditions = patchBody(key).at("/status/conditions");
     assertThat(conditions).hasSize(2);
-    assertThat(conditions.get(0).get("type").asText()).isEqualTo("CertificateFailed");
-    assertThat(conditions.get(1).get("type").asText()).isEqualTo("Approved");
+    assertThat(conditions.get(0).get("type").asString()).isEqualTo("CertificateFailed");
+    assertThat(conditions.get(1).get("type").asString()).isEqualTo("Approved");
   }
 
   /** A CSR already carrying an Approved or Denied condition answers 409 — no PATCH is issued. */
@@ -333,7 +331,7 @@ class CertificateApproveDenyIT {
 
     ResponseEntity<JsonNode> approved = post("ctx", "csr-decided", "approve", Map.of());
     assertThat(approved.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(approved.getBody().get("error").asText()).isNotBlank();
+    assertThat(approved.getBody().get("error").asString()).isNotBlank();
 
     ResponseEntity<JsonNode> denied = post("ctx", "csr-decided", "deny", Map.of());
     assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
@@ -348,7 +346,7 @@ class CertificateApproveDenyIT {
   void unknown_csr_is_not_found() {
     ResponseEntity<JsonNode> response = post("ctx", "ghost-csr", "approve", Map.of());
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(response.getBody().get("error").asText()).isNotBlank();
+    assertThat(response.getBody().get("error").asString()).isNotBlank();
   }
 
   @Test
@@ -362,7 +360,7 @@ class CertificateApproveDenyIT {
   void approve_post_is_policy_gated() {
     ResponseEntity<JsonNode> response = post("ro", "csr-approve", "approve", Map.of());
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-    assertThat(response.getBody().get("error").asText()).isEqualTo("mutation_denied");
+    assertThat(response.getBody().get("error").asString()).isEqualTo("mutation_denied");
   }
 
   /** An upstream RBAC denial on the approval PATCH is mirrored verbatim. */
@@ -381,7 +379,7 @@ class CertificateApproveDenyIT {
 
     ResponseEntity<JsonNode> response = post("ctx", "csr-rbac", "approve", Map.of());
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-    assertThat(response.getBody().get("error").asText())
+    assertThat(response.getBody().get("error").asString())
         .contains("RBAC denied by test");
   }
 
@@ -401,6 +399,6 @@ class CertificateApproveDenyIT {
 
     ResponseEntity<JsonNode> response = post("ctx", "csr-500", "approve", Map.of());
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
-    assertThat(response.getBody().get("error").asText()).isNotBlank();
+    assertThat(response.getBody().get("error").asString()).isNotBlank();
   }
 }

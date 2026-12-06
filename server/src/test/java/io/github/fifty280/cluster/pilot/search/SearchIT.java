@@ -41,8 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -59,7 +58,6 @@ import org.springframework.test.context.ActiveProfiles;
  * The no-fan-out gate: once informers are warm, repeated queries must not
  * issue a single additional API call.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class SearchIT {
@@ -124,7 +122,7 @@ class SearchIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
   @Autowired KindRegistry registry;
   @Autowired CrdDiscoveryService discovery;
   @Autowired ClusterConnectionManager connections;
@@ -193,7 +191,7 @@ class SearchIT {
   }
 
   private static List<String> names(JsonNode array) {
-    return hits(array).map(h -> h.get("name").asText()).toList();
+    return hits(array).map(h -> h.get("name").asString()).toList();
   }
 
   /** Repeatedly queries until every expected name appears, then returns the hits. */
@@ -301,21 +299,21 @@ class SearchIT {
 
     JsonNode pod =
         hits(result)
-            .filter(h -> "nginx-a".equals(h.get("name").asText()))
+            .filter(h -> "nginx-a".equals(h.get("name").asString()))
             .findFirst()
             .orElseThrow();
-    assertThat(pod.get("context").asText()).isEqualTo("ctx");
-    assertThat(pod.get("kind").asText()).isEqualTo("pods");
-    assertThat(pod.get("kindName").asText()).isEqualTo("Pod");
-    assertThat(pod.get("namespace").asText()).isEqualTo("srch");
+    assertThat(pod.get("context").asString()).isEqualTo("ctx");
+    assertThat(pod.get("kind").asString()).isEqualTo("pods");
+    assertThat(pod.get("kindName").asString()).isEqualTo("Pod");
+    assertThat(pod.get("namespace").asString()).isEqualTo("srch");
 
     JsonNode svc =
         hits(result)
-            .filter(h -> "nginx-svc".equals(h.get("name").asText()))
+            .filter(h -> "nginx-svc".equals(h.get("name").asString()))
             .findFirst()
             .orElseThrow();
-    assertThat(svc.get("kind").asText()).isEqualTo("services");
-    assertThat(svc.get("kindName").asText()).isEqualTo("Service");
+    assertThat(svc.get("kind").asString()).isEqualTo("services");
+    assertThat(svc.get("kindName").asString()).isEqualTo("Service");
 
     // Matching is case-insensitive.
     assertThat(names(search("q=NGIN"))).contains("nginx-a", "nginx-svc");
@@ -351,7 +349,7 @@ class SearchIT {
 
     JsonNode podsOnly = search("q=kflt&kinds=pods");
     assertThat(names(podsOnly)).contains("kflt-pod").doesNotContain("kflt-svc");
-    assertThat(hits(podsOnly).map(h -> h.get("kind").asText()).distinct().toList())
+    assertThat(hits(podsOnly).map(h -> h.get("kind").asString()).distinct().toList())
         .containsExactly("pods");
 
     JsonNode svcsOnly = search("q=kflt&kinds=services");
@@ -397,7 +395,7 @@ class SearchIT {
           return result[0].size() == 100;
         });
     assertThat(result[0].size()).isEqualTo(100);
-    assertThat(hits(result[0]).map(h -> h.get("kind").asText()).distinct().toList())
+    assertThat(hits(result[0]).map(h -> h.get("kind").asString()).distinct().toList())
         .containsExactly("configmaps");
 
     // And the same fixture proves the 50-hit default bound.
@@ -426,11 +424,11 @@ class SearchIT {
     assertThat(result.size()).isEqualTo(1);
     JsonNode hit = result.get(0);
     // The CRD spelling <plural>.<group> — the palette routes on it verbatim.
-    assertThat(hit.get("kind").asText()).isEqualTo("widgets.example.com");
-    assertThat(hit.get("kindName").asText()).isEqualTo("Widget");
-    assertThat(hit.get("context").asText()).isEqualTo("ctx");
-    assertThat(hit.get("namespace").asText()).isEqualTo("srch");
-    assertThat(hit.get("name").asText()).isEqualTo("ngx-widget");
+    assertThat(hit.get("kind").asString()).isEqualTo("widgets.example.com");
+    assertThat(hit.get("kindName").asString()).isEqualTo("Widget");
+    assertThat(hit.get("context").asString()).isEqualTo("ctx");
+    assertThat(hit.get("namespace").asString()).isEqualTo("srch");
+    assertThat(hit.get("name").asString()).isEqualTo("ngx-widget");
   }
 
   /**
@@ -473,6 +471,6 @@ class SearchIT {
         rest.getForEntity(url("/api/clusters/nope/search?q=x"), JsonNode.class);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     assertThat(response.getBody()).isNotNull();
-    assertThat(response.getBody().get("error").asText()).contains("nope");
+    assertThat(response.getBody().get("error").asString()).contains("nope");
   }
 }

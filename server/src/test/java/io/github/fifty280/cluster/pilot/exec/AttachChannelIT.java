@@ -39,8 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -66,7 +65,6 @@ import org.springframework.test.context.ActiveProfiles;
  * doubles, so no real {@code pods/attach} upgrade reaches the mock API
  * server.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "spring.main.allow-bean-definition-overriding=true")
@@ -149,7 +147,7 @@ class AttachChannelIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired ClusterConnectionManager connections;
   @Autowired WatchHub hub;
   @Autowired AttachChannel attachChannel;
@@ -234,9 +232,9 @@ class AttachChannelIT {
   private String subscribe(String context, String pod) throws IOException {
     ws.send(attachSubscribe(context, "ns", pod));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("attach");
-    return ack.get("kind").asText();
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("attach");
+    return ack.get("kind").asString();
   }
 
   private AttachOpen awaitOpen(int index) {
@@ -250,7 +248,7 @@ class AttachChannelIT {
     while (System.nanoTime() < deadline) {
       JsonNode frame = ws.pollFrame(Duration.ofMillis(200));
       if (frame != null
-          && "attach".equals(frame.path("type").asText())
+          && "attach".equals(frame.path("type").asString())
           && frame.path("payload").hasNonNull("data")) {
         return frame;
       }
@@ -276,7 +274,7 @@ class AttachChannelIT {
   }
 
   private static String decode(JsonNode data) {
-    return new String(Base64.getDecoder().decode(data.asText()), StandardCharsets.UTF_8);
+    return new String(Base64.getDecoder().decode(data.asString()), StandardCharsets.UTF_8);
   }
 
   // ------------------------------------------------------------------ tests
@@ -295,13 +293,13 @@ class AttachChannelIT {
     // subscriber — the same frame shape as exec on its own channel.
     open.watch().emitStdout("attached output");
     JsonNode frame = nextAttachData();
-    assertThat(frame.get("type").asText()).isEqualTo("attach");
-    assertThat(frame.get("channel").asText()).isEqualTo("attach");
-    assertThat(frame.get("context").asText()).isEqualTo("open");
-    assertThat(frame.get("namespace").asText()).isEqualTo("ns");
-    assertThat(frame.get("kind").asText()).isEqualTo("p1");
+    assertThat(frame.get("type").asString()).isEqualTo("attach");
+    assertThat(frame.get("channel").asString()).isEqualTo("attach");
+    assertThat(frame.get("context").asString()).isEqualTo("open");
+    assertThat(frame.get("namespace").asString()).isEqualTo("ns");
+    assertThat(frame.get("kind").asString()).isEqualTo("p1");
     JsonNode payload = frame.get("payload");
-    assertThat(payload.get("stream").asText()).isEqualTo("stdout");
+    assertThat(payload.get("stream").asString()).isEqualTo("stdout");
     assertThat(decode(payload.get("data"))).isEqualTo("attached output");
 
     // The last unsubscribe kills the attach.
@@ -340,15 +338,15 @@ class AttachChannelIT {
   void attach_subscribe_validates_required_fields() throws Exception {
     // missing context
     ws.send(attachSubscribe(null, "ns", "p1"));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // missing namespace
     ws.send(attachSubscribe("open", null, "p1"));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // missing params.pod
     ws.send(attachSubscribe("open", "ns", null));
-    assertThat(ws.nextFrame("error frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("error frame").get("type").asString()).isEqualTo("error");
 
     // a valid subscribe still succeeds after the errors
     assertThat(subscribe("p1")).isEqualTo("p1");
@@ -360,10 +358,10 @@ class AttachChannelIT {
     WsTestClient wsB = WsTestClient.connect(port);
     try {
       wsA.send(attachSubscribe("open", "ns", "pod-a"));
-      assertThat(wsA.nextFrame("pod-a subscribed ack").get("kind").asText())
+      assertThat(wsA.nextFrame("pod-a subscribed ack").get("kind").asString())
           .isEqualTo("pod-a");
       wsB.send(attachSubscribe("open", "ns", "pod-b"));
-      assertThat(wsB.nextFrame("pod-b subscribed ack").get("kind").asText())
+      assertThat(wsB.nextFrame("pod-b subscribed ack").get("kind").asString())
           .isEqualTo("pod-b");
 
       hub.sendToSubscribers(
@@ -372,7 +370,7 @@ class AttachChannelIT {
           ConnectionOwnerResolver.LOCAL);
 
       JsonNode frame = wsB.nextFrameOfType("attach");
-      assertThat(frame.get("kind").asText()).isEqualTo("pod-b");
+      assertThat(frame.get("kind").asString()).isEqualTo("pod-b");
       assertThat(wsA.pollFrame(Duration.ofSeconds(2)))
           .as("pod-b's attach stream must not reach pod-a's subscriber")
           .isNull();
@@ -388,8 +386,8 @@ class AttachChannelIT {
   void attach_subscribe_on_readonly_denied() throws Exception {
     ws.send(attachSubscribe("ro", "ns", "p1"));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
-    assertThat(denial.at("/payload/message").asText()).contains("read-only");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
+    assertThat(denial.at("/payload/message").asString()).contains("read-only");
     assertThat(control.opens).isEmpty();
   }
 
@@ -399,29 +397,29 @@ class AttachChannelIT {
     // (params.grant), not the HTTP header a WS client cannot send.
     ws.send(attachSubscribe("locked", "ns", "p1"));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
-    assertThat(denial.at("/payload/message").asText())
+    assertThat(denial.get("type").asString()).isEqualTo("error");
+    assertThat(denial.at("/payload/message").asString())
         .contains("locked")
         .contains("params." + AttachChannelPolicy.GRANT_PARAM)
         .doesNotContain(ProtectedContextGuard.GRANT_HEADER);
 
     // A bogus grant does not help.
     ws.send(attachSubscribe("subscribe", "locked", "ns", "p1", null, "bogus-grant"));
-    assertThat(ws.nextFrame("denial frame").get("type").asText()).isEqualTo("error");
+    assertThat(ws.nextFrame("denial frame").get("type").asString()).isEqualTo("error");
 
     // A live unlock grant opens the channel.
     String grant = unlock("locked");
     ws.send(attachSubscribe("subscribe", "locked", "ns", "p1", null, grant));
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("attach");
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("attach");
   }
 
   @Test
   void attach_subscribe_on_unknown_connection_denied() throws Exception {
     ws.send(attachSubscribe("ghost", "ns", "p1"));
     JsonNode denial = ws.nextFrame("denial frame");
-    assertThat(denial.get("type").asText()).isEqualTo("error");
+    assertThat(denial.get("type").asString()).isEqualTo("error");
     assertThat(control.opens).isEmpty();
   }
 

@@ -41,8 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -77,7 +76,6 @@ import org.springframework.test.context.ActiveProfiles;
  * helpers actually reach the cluster. {@code wait} is a GET and rides no
  * policy at all.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class ImperativeHelpersIT {
@@ -182,7 +180,7 @@ class ImperativeHelpersIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
 
   private KubernetesClient admin;
 
@@ -340,7 +338,7 @@ class ImperativeHelpersIT {
         .as("merge patch content type")
         .contains("merge-patch+json");
     JsonNode sent = bodyOf(last);
-    assertThat(sent.at("/metadata/labels/added").asText()).isEqualTo("3");
+    assertThat(sent.at("/metadata/labels/added").asString()).isEqualTo("3");
     assertThat(sent.at("/metadata/labels/drop").isNull())
         .as("a null value travels in the merge patch so the server removes the key (patch: %s)",
             sent)
@@ -396,7 +394,7 @@ class ImperativeHelpersIT {
         requestsTo("PATCH", "/api/v1/namespaces/team-a/configmaps/cm-annot");
     assertThat(patches).isNotEmpty();
     JsonNode sent = bodyOf(patches.get(patches.size() - 1));
-    assertThat(sent.at("/metadata/annotations/added").asText()).isEqualTo("3");
+    assertThat(sent.at("/metadata/annotations/added").asString()).isEqualTo("3");
     assertThat(sent.at("/metadata/annotations/drop").isNull()).isTrue();
 
     var live = admin.configMaps().inNamespace("team-a").withName("cm-annot").get();
@@ -441,10 +439,10 @@ class ImperativeHelpersIT {
     JsonNode sent = bodyOf(last);
     assertThat(sent.isArray()).as("RFC 6902 patch array (patch: %s)", sent).isTrue();
     JsonNode op = sent.get(0);
-    assertThat(op.get("op").asText()).isEqualTo("replace");
-    assertThat(op.get("path").asText())
+    assertThat(op.get("op").asString()).isEqualTo("replace");
+    assertThat(op.get("path").asString())
         .isEqualTo("/spec/template/spec/containers/1/image");
-    assertThat(op.get("value").asText()).isEqualTo("nginx:1.25");
+    assertThat(op.get("value").asString()).isEqualTo("nginx:1.25");
 
     Deployment live = deployment("web-img");
     var containers = live.getSpec().getTemplate().getSpec().getContainers();
@@ -478,7 +476,7 @@ class ImperativeHelpersIT {
             "deployments", "team-a", "web-img-bad", "set-image",
             Map.of("container", "ghost", "image", "nginx:1.25"));
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(response.getBody().get("error").asText()).contains("ghost");
+    assertThat(response.getBody().get("error").asString()).contains("ghost");
   }
 
   // --------------------------------------------------------------- autoscale
@@ -507,17 +505,17 @@ class ImperativeHelpersIT {
         .as("an autoscaling/v2 HPA create reached the API server")
         .isNotEmpty();
     JsonNode sent = bodyOf(creates.get(creates.size() - 1));
-    assertThat(sent.at("/metadata/name").asText()).isEqualTo("web-hpa");
-    assertThat(sent.at("/metadata/namespace").asText()).isEqualTo("team-a");
-    assertThat(sent.at("/spec/scaleTargetRef/apiVersion").asText()).isEqualTo("apps/v1");
-    assertThat(sent.at("/spec/scaleTargetRef/kind").asText()).isEqualTo("Deployment");
-    assertThat(sent.at("/spec/scaleTargetRef/name").asText()).isEqualTo("web-hpa");
+    assertThat(sent.at("/metadata/name").asString()).isEqualTo("web-hpa");
+    assertThat(sent.at("/metadata/namespace").asString()).isEqualTo("team-a");
+    assertThat(sent.at("/spec/scaleTargetRef/apiVersion").asString()).isEqualTo("apps/v1");
+    assertThat(sent.at("/spec/scaleTargetRef/kind").asString()).isEqualTo("Deployment");
+    assertThat(sent.at("/spec/scaleTargetRef/name").asString()).isEqualTo("web-hpa");
     assertThat(sent.at("/spec/minReplicas").asInt()).isEqualTo(1);
     assertThat(sent.at("/spec/maxReplicas").asInt()).isEqualTo(5);
     assertThat(
             sent.at("/spec/metrics/0/resource/target/averageUtilization").asInt())
         .isEqualTo(80);
-    assertThat(sent.at("/spec/metrics/0/resource/name").asText()).isEqualTo("cpu");
+    assertThat(sent.at("/spec/metrics/0/resource/name").asString()).isEqualTo("cpu");
 
     // The HPA is retrievable live…
     await(
@@ -607,7 +605,7 @@ class ImperativeHelpersIT {
         .as("wait met -> 200 (body: %s)", response.getBody())
         .isEqualTo(HttpStatus.OK);
     assertThat(response.getBody().get("success").asBoolean()).isTrue();
-    assertThat(response.getBody().get("action").asText()).isEqualTo("wait");
+    assertThat(response.getBody().get("action").asString()).isEqualTo("wait");
   }
 
   /** An unmet condition expires the deadline — 504. */

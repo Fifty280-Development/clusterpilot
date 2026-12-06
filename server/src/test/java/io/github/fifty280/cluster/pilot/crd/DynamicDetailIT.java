@@ -33,8 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -53,7 +52,6 @@ import org.springframework.test.context.ActiveProfiles;
  * and delete removes it. Class-gated actions (scale, restart) keep rejecting
  * dynamic kinds — their supported sets hold concrete model classes.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class DynamicDetailIT {
@@ -100,7 +98,7 @@ class DynamicDetailIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
   @Autowired KindRegistry registry;
   @Autowired io.github.fifty280.cluster.pilot.cluster.ClusterConnectionManager connections;
 
@@ -239,20 +237,20 @@ class DynamicDetailIT {
 
   private static JsonNode overviewField(JsonNode detail, String key) {
     return StreamSupport.stream(detail.get("overview").spliterator(), false)
-        .filter(f -> key.equals(f.get("key").asText()))
+        .filter(f -> key.equals(f.get("key").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no overview field " + key + " in " + detail));
   }
 
   private static List<String> eventNames(JsonNode detail) {
     return StreamSupport.stream(detail.get("events").spliterator(), false)
-        .map(e -> e.get("name").asText())
+        .map(e -> e.get("name").asString())
         .toList();
   }
 
   private static JsonNode conditionOf(JsonNode detail, String type) {
     return StreamSupport.stream(detail.get("conditions").spliterator(), false)
-        .filter(c -> type.equals(c.get("type").asText()))
+        .filter(c -> type.equals(c.get("type").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no condition " + type + " in " + detail));
   }
@@ -288,23 +286,23 @@ class DynamicDetailIT {
         detailAwaited(KIND, "team-a", "w-det", d -> eventNames(d).contains("evt-widget"));
 
     // The detail DTO shape is the same one built-in kinds return.
-    assertThat(detail.get("context").asText()).isEqualTo("ctx");
-    assertThat(detail.get("kind").asText()).isEqualTo(KIND);
-    assertThat(detail.get("kindName").asText()).isEqualTo("Widget");
-    assertThat(detail.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(detail.get("name").asText()).isEqualTo("w-det");
-    assertThat(detail.get("uid").asText()).isNotBlank();
+    assertThat(detail.get("context").asString()).isEqualTo("ctx");
+    assertThat(detail.get("kind").asString()).isEqualTo(KIND);
+    assertThat(detail.get("kindName").asString()).isEqualTo("Widget");
+    assertThat(detail.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(detail.get("name").asString()).isEqualTo("w-det");
+    assertThat(detail.get("uid").asString()).isNotBlank();
 
     // overview: labeled fields — the CRD's additionalPrinterColumns included.
-    assertThat(overviewField(detail, "kind").get("value").get("value").asText())
+    assertThat(overviewField(detail, "kind").get("value").get("value").asString())
         .isEqualTo("Widget");
     assertThat(overviewField(detail, "replicas").get("value").get("value").asLong())
         .isEqualTo(3);
-    assertThat(overviewField(detail, "phase").get("value").get("value").asText())
+    assertThat(overviewField(detail, "phase").get("value").get("value").asString())
         .isEqualTo("Active");
 
     // yaml: the cached object serialized — round-trips its identity.
-    assertThat(detail.get("yaml").asText())
+    assertThat(detail.get("yaml").asString())
         .contains("kind: \"Widget\"")
         .contains("name: \"w-det\"")
         .contains("namespace: \"team-a\"");
@@ -313,13 +311,13 @@ class DynamicDetailIT {
     // kind name "Widget" matches even though no typed Widget class exists.
     JsonNode event =
         StreamSupport.stream(detail.get("events").spliterator(), false)
-            .filter(e -> "evt-widget".equals(e.get("name").asText()))
+            .filter(e -> "evt-widget".equals(e.get("name").asString()))
             .findFirst()
             .orElseThrow(() -> new AssertionError("involved event missing: " + detail));
-    assertThat(event.get("type").asText()).isEqualTo("Normal");
-    assertThat(event.get("reason").asText()).isEqualTo("Reconciled");
-    assertThat(event.get("message").asText()).isEqualTo("widget reconciled");
-    assertThat(event.get("object").asText()).isEqualTo("Widget/w-det");
+    assertThat(event.get("type").asString()).isEqualTo("Normal");
+    assertThat(event.get("reason").asString()).isEqualTo("Reconciled");
+    assertThat(event.get("message").asString()).isEqualTo("widget reconciled");
+    assertThat(event.get("object").asString()).isEqualTo("Widget/w-det");
     assertThat(eventNames(detail)).doesNotContain("evt-other-kind");
 
     // tabs: the field is present; dynamic kinds declare no kind-specific tabs.
@@ -362,16 +360,16 @@ class DynamicDetailIT {
                     && d.get("metadata").get("labels") != null
                     && d.get("metadata").get("labels").has("app"));
 
-    assertThat(detail.get("metadata").get("labels").get("app").asText())
+    assertThat(detail.get("metadata").get("labels").get("app").asString())
         .isEqualTo("widget-app");
     assertThat(detail.get("metadata").get("ownerReferences")).isEmpty();
 
     // The generic /status/conditions JSON-path read reaches into a CR's
     // additionalProperties just like a typed kind's status.
     JsonNode ready = conditionOf(detail, "Ready");
-    assertThat(ready.get("status").asText()).isEqualTo("True");
-    assertThat(ready.get("reason").asText()).isEqualTo("Reconciled");
-    assertThat(ready.get("lastTransitionTime").asText()).isEqualTo("2026-11-14T10:05:00Z");
+    assertThat(ready.get("status").asString()).isEqualTo("True");
+    assertThat(ready.get("reason").asString()).isEqualTo("Reconciled");
+    assertThat(ready.get("lastTransitionTime").asString()).isEqualTo("2026-11-14T10:05:00Z");
   }
 
   @Test
@@ -397,7 +395,7 @@ class DynamicDetailIT {
             doc[0] = response.getBody();
             return true;
           });
-      liveYaml = doc[0].get("yaml").asText();
+      liveYaml = doc[0].get("yaml").asString();
     }
     assertThat(liveYaml)
         .contains("kind: \"Widget\"")
@@ -424,7 +422,7 @@ class DynamicDetailIT {
     JsonNode patch = previewBody.get("patch");
     assertThat(patch.propertyNames()).containsExactly("spec");
     assertThat(patch.get("spec").get("replicas").asInt()).isEqualTo(5);
-    assertThat(previewBody.get("diff").asText()).contains("@@").contains("replicas");
+    assertThat(previewBody.get("diff").asString()).contains("@@").contains("replicas");
 
     ResponseEntity<JsonNode> applied =
         rest.exchange(
@@ -435,7 +433,7 @@ class DynamicDetailIT {
     assertThat(applied.getStatusCode())
         .as("apply -> 2xx (body: %s)", applied.getBody())
         .isEqualTo(HttpStatus.OK);
-    assertThat(applied.getBody().get("yaml").asText()).contains("replicas: 5");
+    assertThat(applied.getBody().get("yaml").asString()).contains("replicas: 5");
 
     // The change actually landed on the live CR.
     GenericKubernetesResource live =
@@ -460,7 +458,7 @@ class DynamicDetailIT {
     assertThat(deleted.getBody().get("success").asBoolean())
         .as("delete result: %s", deleted.getBody())
         .isTrue();
-    assertThat(deleted.getBody().get("kind").asText()).isEqualTo(KIND);
+    assertThat(deleted.getBody().get("kind").asString()).isEqualTo(KIND);
 
     // Gone from the cluster and from the endpoint.
     assertThat(
@@ -489,7 +487,7 @@ class DynamicDetailIT {
             Map.of("replicas", 5),
             JsonNode.class);
     assertThat(scaled.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(scaled.getBody().get("error").asText()).contains("not supported");
+    assertThat(scaled.getBody().get("error").asString()).contains("not supported");
 
     ResponseEntity<JsonNode> restarted =
         rest.postForEntity(
@@ -497,7 +495,7 @@ class DynamicDetailIT {
             null,
             JsonNode.class);
     assertThat(restarted.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(restarted.getBody().get("error").asText()).contains("not supported");
+    assertThat(restarted.getBody().get("error").asString()).contains("not supported");
 
     // The rejects happened before any cluster write — the CR is untouched.
     GenericKubernetesResource live =

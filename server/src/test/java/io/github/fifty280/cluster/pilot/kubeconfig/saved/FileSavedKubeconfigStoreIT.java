@@ -110,10 +110,10 @@ class FileSavedKubeconfigStoreIT {
     JsonNode mine = doc.get(LOCAL);
     assertThat(mine).hasSize(1);
     JsonNode recorded = mine.get(0);
-    assertThat(recorded.get("name").asText()).isEqualTo("web");
-    assertThat(recorded.get("source").asText()).isEqualTo("upload:web.yaml");
-    assertThat(recorded.get("addedAt").asText()).isEqualTo("2026-11-16T10:00:00Z");
-    assertThat(recorded.get("file").asText()).isEqualTo("web.kubeconfig");
+    assertThat(recorded.get("name").asString()).isEqualTo("web");
+    assertThat(recorded.get("source").asString()).isEqualTo("upload:web.yaml");
+    assertThat(recorded.get("addedAt").asString()).isEqualTo("2026-11-16T10:00:00Z");
+    assertThat(recorded.get("file").asString()).isEqualTo("web.kubeconfig");
 
     // A fresh instance reads the manifest + copy — persistence, not memory.
     FileSavedKubeconfigStore reloaded = store();

@@ -39,8 +39,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -83,7 +82,6 @@ import org.springframework.util.MultiValueMap;
  *       protected-locked session on a visible context still 403s.
  * </ul>
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 @SuppressWarnings("unchecked") // Map bodies → typed reads
@@ -172,7 +170,7 @@ class Phase2EndpointScopingIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
   @Autowired VisibleContextCache visibleContexts;
 
@@ -352,7 +350,7 @@ class Phase2EndpointScopingIT {
     ResponseEntity<String> response = request(headers, HttpMethod.GET, path, null);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     try {
-      return MAPPER.readTree(response.getBody()).get("yaml").asText();
+      return MAPPER.readTree(response.getBody()).get("yaml").asString();
     } catch (Exception e) {
       throw new AssertionError("yaml response carried no document", e);
     }
@@ -535,7 +533,7 @@ class Phase2EndpointScopingIT {
     assertThat(install.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
     String opId;
     try {
-      opId = MAPPER.readTree(install.getBody()).get("opId").asText();
+      opId = MAPPER.readTree(install.getBody()).get("opId").asString();
     } catch (Exception e) {
       throw new AssertionError("install response carried no opId", e);
     }
@@ -615,7 +613,7 @@ class Phase2EndpointScopingIT {
     assertThat(install.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
     String opId;
     try {
-      opId = MAPPER.readTree(install.getBody()).get("opId").asText();
+      opId = MAPPER.readTree(install.getBody()).get("opId").asString();
     } catch (Exception e) {
       throw new AssertionError("install response carried no opId", e);
     }
@@ -699,7 +697,7 @@ class Phase2EndpointScopingIT {
     assertThat(unlock.getStatusCode()).isEqualTo(HttpStatus.OK);
     String grant;
     try {
-      grant = MAPPER.readTree(unlock.getBody()).get("grant").asText();
+      grant = MAPPER.readTree(unlock.getBody()).get("grant").asString();
     } catch (Exception e) {
       throw new AssertionError("unlock response carried no grant", e);
     }
@@ -734,7 +732,7 @@ class Phase2EndpointScopingIT {
     // A's context is invisible to B — the exec subscribe is denied.
     try {
       wsB.send(subscribeExec("a-ctx"));
-      assertThat(wsB.nextFrame("exec denial").path("type").asText()).isEqualTo("error");
+      assertThat(wsB.nextFrame("exec denial").path("type").asString()).isEqualTo("error");
     } catch (IOException e) {
       throw new AssertionError(e);
     }
@@ -744,8 +742,8 @@ class Phase2EndpointScopingIT {
     try {
       wsB.send(subscribeExec("ctx"));
       JsonNode ack = wsB.nextFrame("exec subscribed");
-      assertThat(ack.path("type").asText()).isEqualTo("subscribed");
-      assertThat(ack.path("channel").asText()).isEqualTo("exec");
+      assertThat(ack.path("type").asString()).isEqualTo("subscribed");
+      assertThat(ack.path("channel").asString()).isEqualTo("exec");
     } catch (IOException e) {
       throw new AssertionError(e);
     }

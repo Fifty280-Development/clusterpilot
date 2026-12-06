@@ -59,8 +59,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -73,7 +72,6 @@ import org.springframework.test.context.ActiveProfiles;
  * matching the fixture objects' fields. Rows are read from
  * {@code ClusterSession}'s informer store — never a re-list per request.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class ResourceServiceIT {
@@ -136,7 +134,7 @@ class ResourceServiceIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
   @Autowired KindRegistry registry;
   @Autowired io.github.fifty280.cluster.pilot.cluster.ClusterConnectionManager connections;
 
@@ -184,14 +182,14 @@ class ResourceServiceIT {
         () -> {
           model[0] = table(context, kind, namespace);
           return StreamSupport.stream(model[0].get("rows").spliterator(), false)
-              .anyMatch(r -> name.equals(r.get("name").asText()));
+              .anyMatch(r -> name.equals(r.get("name").asString()));
         });
     return model[0];
   }
 
   private static List<String> columnKeys(JsonNode model) {
     return StreamSupport.stream(model.get("columns").spliterator(), false)
-        .map(c -> c.get("key").asText())
+        .map(c -> c.get("key").asString())
         .toList();
   }
 
@@ -203,22 +201,22 @@ class ResourceServiceIT {
 
   private static void assertCell(JsonNode row, String key, String type, Object value) {
     JsonNode cell = cell(row, key);
-    assertThat(cell.get("type").asText()).as("%s cell type", key).isEqualTo(type);
+    assertThat(cell.get("type").asString()).as("%s cell type", key).isEqualTo(type);
     JsonNode v = cell.get("value");
     switch (value) {
-      case null -> assertThat(v.isNull() || v.asText().isEmpty())
+      case null -> assertThat(v.isNull() || v.asString().isEmpty())
           .as("%s cell empty", key)
           .isTrue();
       case Double d -> assertThat(v.asDouble()).as("%s cell value", key).isEqualTo(d);
       case Long l -> assertThat(v.asLong()).as("%s cell value", key).isEqualTo(l);
       case Integer i -> assertThat(v.asLong()).as("%s cell value", key).isEqualTo(i.longValue());
-      default -> assertThat(v.asText()).as("%s cell value", key).isEqualTo(value.toString());
+      default -> assertThat(v.asString()).as("%s cell value", key).isEqualTo(value.toString());
     }
   }
 
   private static JsonNode rowNamed(JsonNode model, String name) {
     return StreamSupport.stream(model.get("rows").spliterator(), false)
-        .filter(r -> name.equals(r.get("name").asText()))
+        .filter(r -> name.equals(r.get("name").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no row named " + name + " in " + model));
   }
@@ -278,39 +276,39 @@ class ResourceServiceIT {
 
     JsonNode model = tableAwaitingRow("ctx", "pods", null, "web");
 
-    assertThat(model.get("context").asText()).isEqualTo("ctx");
-    assertThat(model.get("kind").asText()).isEqualTo("pods");
+    assertThat(model.get("context").asString()).isEqualTo("ctx");
+    assertThat(model.get("kind").asString()).isEqualTo("pods");
     assertThat(columnKeys(model))
         .containsExactly(
             "kind", "name", "namespace", "ready", "status", "restarts", "node", "ip", "age");
 
     // Kind/Name are mandatory columns (REQ-004.6 — cannot be hidden).
     for (JsonNode column : model.get("columns")) {
-      if (List.of("kind", "name").contains(column.get("key").asText())) {
+      if (List.of("kind", "name").contains(column.get("key").asString())) {
         assertThat(column.get("mandatory").asBoolean())
-            .as("%s column is mandatory", column.get("key").asText())
+            .as("%s column is mandatory", column.get("key").asString())
             .isTrue();
       }
     }
 
     JsonNode row = rowNamed(model, "web");
-    assertThat(row.get("context").asText()).isEqualTo("ctx");
-    assertThat(row.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(row.get("name").asText()).isEqualTo("web");
-    assertThat(row.get("uid").asText()).isNotBlank();
+    assertThat(row.get("context").asString()).isEqualTo("ctx");
+    assertThat(row.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(row.get("name").asString()).isEqualTo("web");
+    assertThat(row.get("uid").asString()).isNotBlank();
 
     assertCell(row, "kind", "text", "Pod");
     assertCell(row, "name", "text", "web");
     assertCell(row, "namespace", "text", "team-a");
     assertCell(row, "ready", "number", 0.5);
-    assertThat(cell(row, "ready").get("display").asText()).isEqualTo("1/2");
+    assertThat(cell(row, "ready").get("display").asString()).isEqualTo("1/2");
     assertCell(row, "status", "status", "Running");
     assertCell(row, "restarts", "number", 2);
     assertCell(row, "node", "text", "node-1");
     assertCell(row, "ip", "text", "10.0.0.5");
 
     JsonNode age = cell(row, "age");
-    assertThat(age.get("type").asText()).isEqualTo("age");
+    assertThat(age.get("type").asString()).isEqualTo("age");
     assertThat(age.get("value").asLong())
         .as("age cell sorts on the creation timestamp (epoch millis)")
         .isEqualTo(
@@ -363,15 +361,15 @@ class ResourceServiceIT {
 
     JsonNode labels = row.get("labels");
     assertThat(labels).as("row carries the object's labels").isNotNull();
-    assertThat(labels.get("app").asText()).isEqualTo("web");
-    assertThat(labels.get("tier").asText()).isEqualTo("frontend");
+    assertThat(labels.get("app").asString()).isEqualTo("web");
+    assertThat(labels.get("tier").asString()).isEqualTo("frontend");
 
     JsonNode ownerUids = row.get("ownerUids");
     assertThat(ownerUids).as("row carries ownerReference uids").isNotNull();
     assertThat(ownerUids.isArray()).isTrue();
     assertThat(
             StreamSupport.stream(ownerUids.spliterator(), false)
-                .map(JsonNode::asText)
+                .map(JsonNode::asString)
                 .toList())
         .containsExactly("rs-uid-0001");
   }
@@ -400,10 +398,10 @@ class ResourceServiceIT {
 
     JsonNode model = tableAwaitingRow("ctx", "pods", "team-a", "web-team-a");
     assertThat(model.get("rows"))
-        .allSatisfy(r -> assertThat(r.get("namespace").asText()).isEqualTo("team-a"));
+        .allSatisfy(r -> assertThat(r.get("namespace").asString()).isEqualTo("team-a"));
     assertThat(
             StreamSupport.stream(model.get("rows").spliterator(), false)
-                .anyMatch(r -> "web-team-b".equals(r.get("name").asText())))
+                .anyMatch(r -> "web-team-b".equals(r.get("name").asString())))
         .as("other namespaces filtered out")
         .isFalse();
   }
@@ -430,9 +428,9 @@ class ResourceServiceIT {
 
     JsonNode byPlural = tableAwaitingRow("ctx", "pods", "default", "solo");
     // The namespace tree links to /kinds/Namespace/table — kind-style names work.
-    assertThat(tableAwaitingRow("ctx", "Pod", "default", "solo").get("kind").asText())
-        .isEqualTo(byPlural.get("kind").asText());
-    assertThat(tableAwaitingRow("ctx", "pod", "default", "solo").get("kind").asText())
+    assertThat(tableAwaitingRow("ctx", "Pod", "default", "solo").get("kind").asString())
+        .isEqualTo(byPlural.get("kind").asString());
+    assertThat(tableAwaitingRow("ctx", "pod", "default", "solo").get("kind").asString())
         .isEqualTo("pods");
   }
 
@@ -469,27 +467,27 @@ class ResourceServiceIT {
       }
 
       JsonNode model = tableAwaitingRow("ctx", def.kind(), null, name);
-      assertThat(model.get("kind").asText()).isEqualTo(def.kind());
+      assertThat(model.get("kind").asString()).isEqualTo(def.kind());
       assertThat(columnKeys(model))
           .as("kind %s carries the mandatory columns and an age column", def.kind())
           .contains("kind", "name", "age")
           .hasSizeGreaterThanOrEqualTo(4);
 
       JsonNode row = rowNamed(model, name);
-      assertThat(row.get("context").asText()).isEqualTo("ctx");
-      assertThat(row.get("uid").asText()).isNotBlank();
+      assertThat(row.get("context").asString()).isEqualTo("ctx");
+      assertThat(row.get("uid").asString()).isNotBlank();
       assertCell(row, "kind", "text", def.kindName());
       assertCell(row, "name", "text", name);
       fixture
           .cells()
           .forEach(
               (key, expected) ->
-                  assertCell(row, key, cell(row, key).get("type").asText(), expected));
+                  assertCell(row, key, cell(row, key).get("type").asString(), expected));
       fixture
           .displays()
           .forEach(
               (key, expected) ->
-                  assertThat(cell(row, key).get("display").asText())
+                  assertThat(cell(row, key).get("display").asString())
                       .as("%s cell %s display", def.kind(), key)
                       .isEqualTo(expected));
     }

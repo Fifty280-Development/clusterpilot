@@ -534,7 +534,7 @@ public class ActionService {
       return null;
     }
     for (int i = 0; i < containers.size(); i++) {
-      if (container.equals(containers.get(i).path("name").asText())) {
+      if (container.equals(containers.get(i).path("name").asString())) {
         return "/spec/template/spec/" + field + "/" + i + "/image";
       }
     }
@@ -548,8 +548,8 @@ public class ActionService {
       return false;
     }
     for (JsonNode condition : conditions) {
-      if (type.equals(condition.path("type").asText())
-          && "true".equalsIgnoreCase(condition.path("status").asText())) {
+      if (type.equals(condition.path("type").asString())
+          && "true".equalsIgnoreCase(condition.path("status").asString())) {
         return true;
       }
     }

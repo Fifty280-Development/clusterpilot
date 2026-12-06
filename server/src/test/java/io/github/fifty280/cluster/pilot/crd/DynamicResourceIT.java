@@ -38,8 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -56,7 +55,6 @@ import org.springframework.test.context.ActiveProfiles;
  * rows, and deleting the CRD tears the pipeline down (kind 404s, informer
  * dropped, deltas stop).
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class DynamicResourceIT {
@@ -100,7 +98,7 @@ class DynamicResourceIT {
   }
 
   @LocalServerPort int port;
-  @Autowired TestRestTemplate rest;
+  @Autowired LocalRestClient rest;
   @Autowired KindRegistry registry;
   @Autowired io.github.fifty280.cluster.pilot.cluster.ClusterConnectionManager connections;
 
@@ -206,21 +204,21 @@ class DynamicResourceIT {
         () -> {
           model[0] = table(context, kind, namespace);
           return StreamSupport.stream(model[0].get("rows").spliterator(), false)
-              .anyMatch(r -> name.equals(r.get("name").asText()));
+              .anyMatch(r -> name.equals(r.get("name").asString()));
         });
     return model[0];
   }
 
   private static JsonNode rowNamed(JsonNode model, String name) {
     return StreamSupport.stream(model.get("rows").spliterator(), false)
-        .filter(r -> name.equals(r.get("name").asText()))
+        .filter(r -> name.equals(r.get("name").asString()))
         .findFirst()
         .orElseThrow(() -> new AssertionError("no row named " + name + " in " + model));
   }
 
   private static List<String> columnKeys(JsonNode model) {
     return StreamSupport.stream(model.get("columns").spliterator(), false)
-        .map(c -> c.get("key").asText())
+        .map(c -> c.get("key").asString())
         .toList();
   }
 
@@ -238,9 +236,9 @@ class DynamicResourceIT {
     node.put("kind", kind);
     ws.send(node.toString());
     JsonNode ack = ws.nextFrame("subscribed ack");
-    assertThat(ack.get("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.get("channel").asText()).isEqualTo("resources");
-    assertThat(ack.get("kind").asText()).isEqualTo(kind);
+    assertThat(ack.get("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.get("channel").asString()).isEqualTo("resources");
+    assertThat(ack.get("kind").asString()).isEqualTo(kind);
   }
 
   /**
@@ -253,8 +251,8 @@ class DynamicResourceIT {
     while (System.nanoTime() < deadline) {
       JsonNode frame = ws.pollFrame(Duration.ofMillis(200));
       if (frame != null
-          && "resource-delta".equals(frame.path("type").asText())
-          && name.equals(frame.path("payload").path("name").asText())) {
+          && "resource-delta".equals(frame.path("type").asString())
+          && name.equals(frame.path("payload").path("name").asString())) {
         return frame;
       }
     }
@@ -274,34 +272,34 @@ class DynamicResourceIT {
 
     JsonNode model = tableAwaitingRow("ctx", "widgets.example.com", null, "w-1");
 
-    assertThat(model.get("context").asText()).isEqualTo("ctx");
-    assertThat(model.get("kind").asText()).isEqualTo("widgets.example.com");
+    assertThat(model.get("context").asString()).isEqualTo("ctx");
+    assertThat(model.get("kind").asString()).isEqualTo("widgets.example.com");
     // Framing + additionalPrinterColumns from the CRD's storage version.
     assertThat(columnKeys(model))
         .containsExactly("kind", "name", "namespace", "replicas", "phase", "ready", "since", "age");
 
     JsonNode row = rowNamed(model, "w-1");
-    assertThat(row.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(cell(row, "kind").get("value").asText()).isEqualTo("Widget");
-    assertThat(cell(row, "replicas").get("type").asText()).isEqualTo("number");
+    assertThat(row.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(cell(row, "kind").get("value").asString()).isEqualTo("Widget");
+    assertThat(cell(row, "replicas").get("type").asString()).isEqualTo("number");
     assertThat(cell(row, "replicas").get("value").asLong()).isEqualTo(3);
-    assertThat(cell(row, "phase").get("value").asText()).isEqualTo("Active");
-    assertThat(cell(row, "ready").get("value").asText()).isEqualTo("true");
-    assertThat(cell(row, "since").get("type").asText()).isEqualTo("age");
+    assertThat(cell(row, "phase").get("value").asString()).isEqualTo("Active");
+    assertThat(cell(row, "ready").get("value").asString()).isEqualTo("true");
+    assertThat(cell(row, "since").get("type").asString()).isEqualTo("age");
 
     // The second CR lands under the same kind; the bare plural resolves the
     // dynamic def through its alias, like a static plural would.
     assertThat(rowNamed(tableAwaitingRow("ctx", "widgets", null, "w-2"), "w-2")
-            .get("namespace").asText())
+            .get("namespace").asString())
         .isEqualTo("team-b");
 
     // Namespace filter applies to dynamic kinds the same as static ones.
     JsonNode filtered = tableAwaitingRow("ctx", "widgets.example.com", "team-a", "w-1");
     assertThat(filtered.get("rows"))
-        .allSatisfy(r -> assertThat(r.get("namespace").asText()).isEqualTo("team-a"));
+        .allSatisfy(r -> assertThat(r.get("namespace").asString()).isEqualTo("team-a"));
     assertThat(
             StreamSupport.stream(filtered.get("rows").spliterator(), false)
-                .anyMatch(r -> "w-2".equals(r.get("name").asText())))
+                .anyMatch(r -> "w-2".equals(r.get("name").asString())))
         .as("other namespaces filtered out")
         .isFalse();
   }
@@ -318,21 +316,21 @@ class DynamicResourceIT {
     createCr(rdcOf("widgets.example.com"), "w-live", "team-a");
 
     JsonNode frame = nextDeltaFor("w-live");
-    assertThat(frame.get("context").asText()).isEqualTo("ctx");
-    assertThat(frame.get("kind").asText()).isEqualTo("widgets.example.com");
-    assertThat(frame.get("namespace").asText()).isEqualTo("team-a");
-    assertThat(frame.get("payload").get("action").asText()).isEqualTo("add");
-    assertThat(frame.get("payload").get("name").asText()).isEqualTo("w-live");
+    assertThat(frame.get("context").asString()).isEqualTo("ctx");
+    assertThat(frame.get("kind").asString()).isEqualTo("widgets.example.com");
+    assertThat(frame.get("namespace").asString()).isEqualTo("team-a");
+    assertThat(frame.get("payload").get("action").asString()).isEqualTo("add");
+    assertThat(frame.get("payload").get("name").asString()).isEqualTo("w-live");
 
     // The delta carries the same normalized row the table returns (REQ-104.3)
     // — the UI patches rows in place without kind-specific code.
     JsonNode row = frame.get("payload").get("row");
     assertThat(row).as("delta payload carries the normalized table row").isNotNull();
-    assertThat(row.get("context").asText()).isEqualTo("ctx");
-    assertThat(row.get("name").asText()).isEqualTo("w-live");
-    assertThat(cell(row, "kind").get("value").asText()).isEqualTo("Widget");
+    assertThat(row.get("context").asString()).isEqualTo("ctx");
+    assertThat(row.get("name").asString()).isEqualTo("w-live");
+    assertThat(cell(row, "kind").get("value").asString()).isEqualTo("Widget");
     assertThat(cell(row, "replicas").get("value").asLong()).isEqualTo(3);
-    assertThat(cell(row, "phase").get("value").asText()).isEqualTo("Active");
+    assertThat(cell(row, "phase").get("value").asString()).isEqualTo("Active");
   }
 
   @Test
@@ -352,9 +350,9 @@ class DynamicResourceIT {
             JsonNode.class);
     assertThat(detail.getStatusCode()).as("detail -> 2xx").isEqualTo(HttpStatus.OK);
     JsonNode d = detail.getBody();
-    assertThat(d.get("kind").asText()).isEqualTo("widgets.example.com");
-    assertThat(d.get("kindName").asText()).isEqualTo("Widget");
-    assertThat(d.get("namespace").asText()).isEqualTo("team-a");
+    assertThat(d.get("kind").asString()).isEqualTo("widgets.example.com");
+    assertThat(d.get("kindName").asString()).isEqualTo("Widget");
+    assertThat(d.get("namespace").asString()).isEqualTo("team-a");
     // The mock assigns its own uid — assert the DTO round-trips the live one.
     String liveUid =
         admin
@@ -364,11 +362,11 @@ class DynamicResourceIT {
             .get()
             .getMetadata()
             .getUid();
-    assertThat(d.get("uid").asText()).isEqualTo(liveUid);
-    assertThat(d.get("yaml").asText()).contains("kind: \"Widget\"");
+    assertThat(d.get("uid").asString()).isEqualTo(liveUid);
+    assertThat(d.get("yaml").asString()).contains("kind: \"Widget\"");
     JsonNode replicas =
         StreamSupport.stream(d.get("overview").spliterator(), false)
-            .filter(f -> "replicas".equals(f.get("key").asText()))
+            .filter(f -> "replicas".equals(f.get("key").asString()))
             .findFirst()
             .orElseThrow(() -> new AssertionError("no replicas overview field in " + d));
     assertThat(replicas.get("value").get("value").asLong()).isEqualTo(3);
@@ -380,7 +378,7 @@ class DynamicResourceIT {
             url("/api/clusters/ctx/kinds/widgets.example.com/w-det/yaml?namespace=team-a"),
             JsonNode.class);
     assertThat(yaml.getStatusCode()).as("yaml -> 2xx").isEqualTo(HttpStatus.OK);
-    assertThat(yaml.getBody().get("yaml").asText())
+    assertThat(yaml.getBody().get("yaml").asString())
         .contains("kind: \"Widget\"")
         .contains("name: \"w-det\"")
         .contains("namespace: \"team-a\"");
@@ -396,7 +394,7 @@ class DynamicResourceIT {
     assertThat(del.getBody().get("success").asBoolean())
         .as("delete result: %s", del.getBody())
         .isTrue();
-    assertThat(del.getBody().get("kind").asText()).isEqualTo("widgets.example.com");
+    assertThat(del.getBody().get("kind").asString()).isEqualTo("widgets.example.com");
 
     // The deleted object no longer resolves.
     ResponseEntity<String> gone =
@@ -426,12 +424,12 @@ class DynamicResourceIT {
         .as("live-vs-live diff on a CR kind -> 2xx (body: %s)", liveDiff.getBody())
         .isEqualTo(HttpStatus.OK);
     JsonNode source = liveDiff.getBody().get("source");
-    assertThat(source.get("name").asText()).isEqualTo("w-src");
-    assertThat(source.get("yaml").asText())
+    assertThat(source.get("name").asString()).isEqualTo("w-src");
+    assertThat(source.get("yaml").asString())
         .contains("w-src")
         .contains("kind: \"Widget\"")
         .doesNotContain("status:");
-    assertThat(liveDiff.getBody().get("target").get("yaml").asText()).contains("w-tgt");
+    assertThat(liveDiff.getBody().get("target").get("yaml").asString()).contains("w-tgt");
 
     // The last-applied target resolves for CRs the same way — the embedded
     // JSON parses into a normalized YAML document.
@@ -454,7 +452,7 @@ class DynamicResourceIT {
     assertThat(appliedDiff.getStatusCode())
         .as("last-applied diff on a CR kind -> 2xx (body: %s)", appliedDiff.getBody())
         .isEqualTo(HttpStatus.OK);
-    assertThat(appliedDiff.getBody().get("target").get("yaml").asText())
+    assertThat(appliedDiff.getBody().get("target").get("yaml").asString())
         .contains("replicas: 1")
         .doesNotContain("last-applied-configuration");
   }
@@ -503,8 +501,8 @@ class DynamicResourceIT {
       while (frame == null && System.nanoTime() < attemptDeadline) {
         JsonNode f = ws.pollFrame(Duration.ofMillis(200));
         if (f != null
-            && "resource-delta".equals(f.path("type").asText())
-            && name.equals(f.path("payload").path("name").asText())) {
+            && "resource-delta".equals(f.path("type").asString())
+            && name.equals(f.path("payload").path("name").asString())) {
           frame = f;
         }
       }
@@ -512,8 +510,8 @@ class DynamicResourceIT {
     assertThat(frame)
         .as("resource-delta resumes for a live subscription after CRD recreate")
         .isNotNull();
-    assertThat(frame.get("kind").asText()).isEqualTo("widgets.example.com");
-    assertThat(frame.get("payload").get("action").asText()).isEqualTo("add");
+    assertThat(frame.get("kind").asString()).isEqualTo("widgets.example.com");
+    assertThat(frame.get("payload").get("action").asString()).isEqualTo("add");
   }
 
   @Test

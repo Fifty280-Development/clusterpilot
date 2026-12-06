@@ -25,8 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import io.github.fifty280.cluster.pilot.LocalRestClient;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -52,7 +51,6 @@ import org.springframework.util.MultiValueMap;
  * the caller's own {@code (owner, context)} session — the subscribe acks
  * only when a live, policy-permitting connection exists for the caller.
  */
-@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("hosted")
 class ExecChannelHostedIT {
@@ -96,7 +94,7 @@ class ExecChannelHostedIT {
 
   @LocalServerPort int port;
 
-  @Autowired TestRestTemplate restTemplate;
+  @Autowired LocalRestClient restTemplate;
   @Autowired JdbcTemplate jdbc;
   @Autowired VisibleContextCache visibleContexts;
 
@@ -214,7 +212,7 @@ class ExecChannelHostedIT {
     WsTestClient wsB = ws(USER_B, Map.of("groups", List.of("team-y")));
     wsB.send(subscribeExec("ctx"));
     JsonNode denial = wsB.nextFrame("denial frame");
-    assertThat(denial.path("type").asText())
+    assertThat(denial.path("type").asString())
         .as("exec subscribe on an invisible context must be denied")
         .isEqualTo("error");
 
@@ -223,9 +221,9 @@ class ExecChannelHostedIT {
     WsTestClient wsA = ws(USER_A, Map.of("groups", List.of("team-x")));
     wsA.send(subscribeExec("ctx"));
     JsonNode ack = wsA.nextFrame("subscribed ack");
-    assertThat(ack.path("type").asText()).isEqualTo("subscribed");
-    assertThat(ack.path("channel").asText()).isEqualTo("exec");
-    assertThat(ack.path("context").asText()).isEqualTo("ctx");
+    assertThat(ack.path("type").asString()).isEqualTo("subscribed");
+    assertThat(ack.path("channel").asString()).isEqualTo("exec");
+    assertThat(ack.path("context").asString()).isEqualTo("ctx");
   }
 
   @Test
@@ -237,7 +235,7 @@ class ExecChannelHostedIT {
 
     WsTestClient wsA = ws(USER_A, Map.of("groups", List.of("team-x")));
     wsA.send(subscribeExec("ctx"));
-    assertThat(wsA.nextFrame("denial frame").path("type").asText())
+    assertThat(wsA.nextFrame("denial frame").path("type").asString())
         .isEqualTo("error");
   }
 }
