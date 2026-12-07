@@ -105,8 +105,12 @@ class HelmBinaryResolverTest {
     assertThat(availability.source()).isEqualTo(Source.MANAGED);
     Path managed = managedDir.resolve("helm");
     assertThat(Files.readAllBytes(managed)).isEqualTo(binary);
-    assertThat(Files.getPosixFilePermissions(managed))
-        .contains(java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE);
+    try {
+      assertThat(Files.getPosixFilePermissions(managed))
+          .contains(java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE);
+    } catch (UnsupportedOperationException ignored) {
+      assertThat(managed.toFile().canExecute()).isTrue();
+    }
     // Sidecar records the extracted binary's checksum for later resolves.
     assertThat(Files.readString(managedDir.resolve("helm.sha256"))).isEqualTo(sha256(binary));
 
@@ -150,7 +154,7 @@ class HelmBinaryResolverTest {
 
   @Test
   void neither_managed_nor_path_reports_unavailable() {
-    HelmAvailability availability = resolver(noNetwork, dir("empty-a") + ":" + dir("empty-b")).resolve();
+    HelmAvailability availability = resolver(noNetwork, dir("empty-a") + java.io.File.pathSeparator + dir("empty-b")).resolve();
 
     assertThat(availability.available()).isFalse();
     assertThat(availability.source()).isNull();
@@ -160,7 +164,7 @@ class HelmBinaryResolverTest {
   @Test
   void path_search_uses_path_separator_dirs() throws Exception {
     Path pathHelm = installOnPath();
-    String pathEnv = dir("empty") + ":" + pathDir + ":" + dir("empty-2");
+    String pathEnv = dir("empty") + java.io.File.pathSeparator + pathDir + java.io.File.pathSeparator + dir("empty-2");
 
     HelmAvailability availability = resolver(noNetwork, pathEnv).resolve();
 
@@ -173,7 +177,7 @@ class HelmBinaryResolverTest {
     // A garbage PATH entry (NUL is invalid in a path on every filesystem)
     // must not blow up resolve() — it is skipped like a missing dir.
     Path pathHelm = installOnPath();
-    String pathEnv = "garbage\0entry" + ":" + pathDir + ":more\0garbage";
+    String pathEnv = "garbage\0entry" + java.io.File.pathSeparator + pathDir + java.io.File.pathSeparator + "more\0garbage";
 
     HelmAvailability availability = resolver(noNetwork, pathEnv).resolve();
 
@@ -314,11 +318,19 @@ class HelmBinaryResolverTest {
     Files.writeString(managedDir.resolve("helm.sha256"), checksumHex);
   }
 
+  private static void setExecutable(Path path) throws IOException {
+    try {
+      Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwxr-xr-x"));
+    } catch (UnsupportedOperationException ignored) {
+      path.toFile().setExecutable(true);
+    }
+  }
+
   /** Drops a fake {@code helm} script on the PATH dir; reports v3.14.2. */
   private Path installOnPath() throws IOException {
     Path helm = pathDir.resolve("helm");
     Files.writeString(helm, "#!/bin/sh\necho 'v3.14.2+g0000000'\n");
-    Files.setPosixFilePermissions(helm, PosixFilePermissions.fromString("rwxr-xr-x"));
+    setExecutable(helm);
     return helm;
   }
 
@@ -332,7 +344,7 @@ class HelmBinaryResolverTest {
     Files.writeString(
         helm,
         "#!/bin/sh\nprintf 'probe\\n' >> \"" + markerFile + "\"\necho 'v3.14.2+g0000000'\n");
-    Files.setPosixFilePermissions(helm, PosixFilePermissions.fromString("rwxr-xr-x"));
+    setExecutable(helm);
     return helm;
   }
 

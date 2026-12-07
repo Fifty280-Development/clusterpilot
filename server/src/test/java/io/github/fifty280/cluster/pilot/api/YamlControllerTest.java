@@ -23,7 +23,7 @@ class YamlControllerTest {
     ResponseEntity<Map<String, String>> response =
         controller.clusterError(new KubernetesClientException("unprocessable", 422, null));
 
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(response.getStatusCode().value()).isEqualTo(422);
     assertThat(response.getBody()).containsEntry("error", "unprocessable");
   }
 

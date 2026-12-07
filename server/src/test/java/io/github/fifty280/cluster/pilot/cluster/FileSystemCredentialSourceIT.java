@@ -119,7 +119,7 @@ class FileSystemCredentialSourceIT {
   @Test
   void pathSpecMergesColonSeparatedFilesLikeKubectl() {
     FileSystemCredentialSource merged =
-        FileSystemCredentialSource.fromPathSpec(FIXTURE + ":" + EXTRA);
+        FileSystemCredentialSource.fromPathSpec(FIXTURE + java.io.File.pathSeparator + EXTRA);
 
     assertThat(merged.contexts())
         .containsExactly(

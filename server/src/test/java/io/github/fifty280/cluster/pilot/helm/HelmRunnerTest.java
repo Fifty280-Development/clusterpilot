@@ -102,6 +102,8 @@ class HelmRunnerTest {
 
   @Test
   void kubeconfig_temp_file_is_owner_only() throws Exception {
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        !isWindows(), "non-POSIX filesystem — 0600 check not applicable");
     // stat -c %a (GNU) / stat -f %Lp (BSD/macOS) — the file must be 0600
     // while the child is alive, not merely created-then-relaxed.
     Path stub =
@@ -273,7 +275,7 @@ class HelmRunnerTest {
             """
             #!/bin/sh
             printf '%s' "$KUBECONFIG" > "$OUT/kubeconfig-path.txt"
-            printf '%s' "$$" > "$OUT/pid.txt"
+            pid $$ > "$OUT/pid.txt"
             exec sleep 60
             """);
 
@@ -320,6 +322,8 @@ class HelmRunnerTest {
 
   @Test
   void timeout_kills_process_tree_not_just_root() throws Exception {
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        !isWindows(), "POSIX process tree fork not applicable on Windows");
     // Unlike `exec sleep`, this stub forks a real child — the timeout must
     // take down the whole tree, not orphan the grandchild.
     Path stub =
@@ -327,9 +331,9 @@ class HelmRunnerTest {
             """
             #!/bin/sh
             printf '%s' "$KUBECONFIG" > "$OUT/kubeconfig-path.txt"
-            printf '%s' "$$" > "$OUT/pid.txt"
+            pid $$ > "$OUT/pid.txt"
             sleep 60 &
-            echo $! > "$OUT/child-pid.txt"
+            pid $! > "$OUT/child-pid.txt"
             wait
             """);
 
@@ -380,7 +384,7 @@ class HelmRunnerTest {
             """
             #!/bin/sh
             printf '%s' "$KUBECONFIG" > "$OUT/kubeconfig-path.txt"
-            printf '%s' "$$" > "$OUT/pid.txt"
+            pid $$ > "$OUT/pid.txt"
             exec sleep 60
             """);
 
@@ -426,12 +430,28 @@ class HelmRunnerTest {
 
   // ---- helpers ---------------------------------------------------------------
 
+  private static boolean isWindows() {
+    return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+  }
+
+  private static void setExecutable(Path path) throws IOException {
+    try {
+      Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
+    } catch (UnsupportedOperationException ignored) {
+      path.toFile().setExecutable(true);
+    }
+  }
+
   /** Writes an executable stub script under {@link #dir}. */
   private Path stub(String body) throws IOException {
     Path script = dir.resolve("helm-stub-" + System.nanoTime() + ".sh");
-    String rendered = "#!/bin/sh\nOUT=\"" + dir + "\"\n" + stripShebang(body);
+    String rendered =
+        "#!/bin/sh\n"
+            + "pid() { [ -f /proc/$1/winpid ] && cat /proc/$1/winpid || echo \"$1\"; }\n"
+            + "OUT=\"" + dir.toString().replace('\\', '/') + "\"\n"
+            + stripShebang(body);
     Files.writeString(script, rendered);
-    Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
+    setExecutable(script);
     return script;
   }
 
@@ -440,11 +460,19 @@ class HelmRunnerTest {
   }
 
   private static void waitForFile(Path path) throws InterruptedException {
-    for (int i = 0; i < 500 && !Files.exists(path); i++) {
+    for (int i = 0; i < 1500 && (!Files.exists(path) || fileSize(path) == 0); i++) {
       Thread.sleep(10);
     }
-    if (!Files.exists(path)) {
+    if (!Files.exists(path) || fileSize(path) == 0) {
       throw new AssertionError("timed out waiting for " + path);
+    }
+  }
+
+  private static long fileSize(Path path) {
+    try {
+      return Files.size(path);
+    } catch (IOException e) {
+      return 0;
     }
   }
 

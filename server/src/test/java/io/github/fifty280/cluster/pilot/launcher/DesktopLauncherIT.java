@@ -63,9 +63,12 @@ class DesktopLauncherIT {
   private Path launcherLog;
 
   @AfterEach
-  void killChild() {
-    if (process != null && process.isAlive()) {
-      process.destroyForcibly();
+  void killChild() throws InterruptedException {
+    if (process != null) {
+      if (process.isAlive()) {
+        process.destroyForcibly();
+      }
+      process.waitFor(10, TimeUnit.SECONDS);
     }
   }
 
@@ -154,16 +157,20 @@ class DesktopLauncherIT {
   // --- forked-launcher harness -------------------------------------------------
 
   private void launch(Map<String, String> extraEnv, String... args) throws IOException {
-    launcherLog = home.resolve("launcher.log");
+    launcherLog = Files.createTempFile("desktop-launcher-", ".log");
+    launcherLog.toFile().deleteOnExit();
     String javaBin =
         Path.of(System.getProperty("java.home"), "bin",
                 isWindows() ? "java.exe" : "java")
             .toString();
+    Path argFile = home.resolve("launcher.args");
+    String cp = System.getProperty("java.class.path").replace('\\', '/');
+    Files.writeString(argFile, "-cp\n\"" + cp + "\"\n");
     List<String> command = new ArrayList<>(List.of(
         javaBin,
         "-Djava.awt.headless=true",
         "-Duser.home=" + home.toAbsolutePath(),
-        "-cp", System.getProperty("java.class.path"),
+        "@" + argFile.toAbsolutePath(),
         "io.github.fifty280.cluster.pilot.launcher.DesktopLauncher"));
     command.addAll(List.of(args));
 
