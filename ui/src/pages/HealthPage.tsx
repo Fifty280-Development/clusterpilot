@@ -45,10 +45,12 @@ export function HealthPage() {
           </p>
         )}
         {sections.map((sec) => (
-          <section key={sec.category} className="mt-4">
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {sec.category}
-            </h3>
+          <section key={sec.category} className="mt-4 overflow-hidden rounded-md border border-border">
+            <header className="border-b bg-card px-4 py-2 shrink-0">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {sec.category}
+              </h3>
+            </header>
             <Table>
               <TableHeader>
                 <TableRow>

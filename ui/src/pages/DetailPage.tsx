@@ -16,13 +16,25 @@ import { useClusters, useDetail, useKinds } from "@/hooks/api";
 import { useShell } from "@/stores/shell";
 import { cn } from "@/lib/utils";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  children,
+  noPadding,
+}: {
+  title: string;
+  children: React.ReactNode;
+  noPadding?: boolean;
+}) {
   return (
-    <section className="mb-5">
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {title}
-      </h2>
-      {children}
+    <section className="border-b last:border-b-0">
+      <header className="border-b bg-card px-4 py-2 shrink-0">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {title}
+        </h2>
+      </header>
+      <div className={noPadding ? "" : "p-4"}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -103,7 +115,7 @@ export function DetailPage() {
           </div>
         </header>
 
-        <div className="p-4 text-sm">
+        <div className="text-sm">
           {d.overview && d.overview.length > 0 && (
             <Section title="Overview">
               <dl className="grid grid-cols-[10rem_1fr] gap-y-1">
@@ -176,7 +188,7 @@ export function DetailPage() {
           </Section>
 
           {d.conditions && d.conditions.length > 0 && (
-            <Section title="Conditions">
+            <Section title="Conditions" noPadding>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -209,7 +221,7 @@ export function DetailPage() {
           )}
 
           {d.events && d.events.length > 0 && (
-            <Section title="Events">
+            <Section title="Events" noPadding>
               <Table>
                 <TableHeader>
                   <TableRow>

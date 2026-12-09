@@ -132,9 +132,9 @@ export function ResourceTable({ model, kind, onRowClick }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 px-3 py-2">
+      <header className="flex items-center gap-2 border-b bg-card px-4 py-2 shrink-0">
         <Input
-          className="w-64"
+          className="h-7 w-64"
           placeholder="Filter…"
           value={filter}
           aria-label="filter rows"
@@ -162,7 +162,7 @@ export function ResourceTable({ model, kind, onRowClick }: Props) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
+      </header>
       <div className="min-h-0 flex-1 overflow-auto">
         <Table>
           <TableHeader>
