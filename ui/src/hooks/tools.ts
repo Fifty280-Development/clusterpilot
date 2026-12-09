@@ -46,6 +46,19 @@ export const useHelmRelease = (ctx: string | null, ns?: string, name?: string) =
       ),
   });
 
+export const useHelmResources = (ctx: string | null, ns?: string, name?: string) =>
+  useQuery({
+    queryKey: ["helm-resources", ctx, ns, name],
+    enabled: !!ctx && !!ns && !!name,
+    queryFn: async () =>
+      unwrap(
+        ...(await api.GET(
+          "/api/clusters/{context}/helm/releases/{namespace}/{name}/resources",
+          { params: { path: { context: ctx!, namespace: ns!, name: name! } } },
+        ).then((r) => [r.data, r.error] as const)),
+      ),
+  });
+
 export const useHelmOp = (ctx: string | null, opId: string | null) =>
   useQuery({
     queryKey: ["helm-op", ctx, opId],

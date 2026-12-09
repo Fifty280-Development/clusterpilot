@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { DetailPage } from "./DetailPage";
@@ -17,8 +18,11 @@ const DETAIL = {
   ],
   yaml: "apiVersion: v1\nkind: Pod\n",
   metadata: {
-    labels: { app: "web" },
-    annotations: { "team/owner": "core" },
+    labels: { app: "web", "app.kubernetes.io/instance": "web-release" },
+    annotations: {
+      "team/owner": "core",
+      "kubectl.kubernetes.io/last-applied-configuration": '{"apiVersion":"v1","kind":"Pod"}',
+    },
     creationTimestamp: "2026-01-01T00:00:00Z",
     ownerReferences: [
       { kind: "ReplicaSet", name: "web-abc", uid: "u9", controller: true },
@@ -112,5 +116,24 @@ describe("DetailPage", () => {
     await screen.findByText("web-1");
     expect(screen.getByText("Warning")).toHaveClass("text-amber-300");
     expect(screen.getByText("Normal")).not.toHaveClass("text-amber-300");
+  });
+
+  it("links to owning Helm release and toggles last-applied configuration", async () => {
+    renderDetail();
+    await screen.findByText("web-1");
+
+    const helmLink = screen.getByRole("link", { name: "Helm (web-release)" });
+    expect(helmLink).toHaveAttribute("href", "/helm/default/web-release");
+
+    expect(
+      screen.queryByRole("button", { name: "Hide Last Applied Configuration" }),
+    ).not.toBeInTheDocument();
+    const toggleBtn = screen.getByRole("button", {
+      name: "Show Last Applied Configuration",
+    });
+    await userEvent.click(toggleBtn);
+    expect(
+      screen.getByRole("button", { name: "Hide Last Applied Configuration" }),
+    ).toBeInTheDocument();
   });
 });

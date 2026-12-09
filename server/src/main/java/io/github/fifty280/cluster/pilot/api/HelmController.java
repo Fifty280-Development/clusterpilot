@@ -6,6 +6,7 @@ import io.github.fifty280.cluster.pilot.helm.HelmService;
 import io.github.fifty280.cluster.pilot.helm.HelmService.ReleaseNotFoundException;
 import io.github.fifty280.cluster.pilot.helm.dto.HelmRelease;
 import io.github.fifty280.cluster.pilot.helm.dto.HelmReleaseDetail;
+import io.github.fifty280.cluster.pilot.helm.dto.HelmReleaseResource;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -90,6 +91,30 @@ public class HelmController {
           String namespace,
       @Parameter(description = "Release name") @PathVariable String name) {
     return helm.detail(context, namespace, name);
+  }
+
+  @Operation(
+      summary = "List Helm release resources",
+      description =
+          "Constituent Kubernetes objects belonging to a Helm release with live status.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Constituent resources list"),
+    @ApiResponse(
+        responseCode = "404",
+        description =
+            "Release not found or no managed connection — body is"
+                + " {\"error\": \"…\"}")
+  })
+  @GetMapping("/{namespace}/{name}/resources")
+  public List<HelmReleaseResource> resources(
+      @Parameter(description = "Connected context name")
+          @PathVariable
+          String context,
+      @Parameter(description = "Release namespace")
+          @PathVariable
+          String namespace,
+      @Parameter(description = "Release name") @PathVariable String name) {
+    return helm.resources(context, namespace, name);
   }
 
   @ExceptionHandler(KubernetesClientException.class)

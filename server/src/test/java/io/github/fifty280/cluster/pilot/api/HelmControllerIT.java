@@ -94,6 +94,20 @@ class HelmControllerIT {
 
   private void seedReleases() {
     String chartDefaults = "image:\n  tag: 1.0\nservice:\n  port: 80\n";
+    String manifestV2 = """
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: wordpress-web
+          namespace: apps
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: wordpress-svc
+          namespace: apps
+        """;
     admin
         .secrets()
         .resource(
@@ -108,7 +122,7 @@ class HelmControllerIT {
             HelmFixtures.releaseSecret(
                 "apps", "wordpress", 2, "deployed", T2,
                 "wordpress", "17.0.6",
-                "image:\n  tag: 2.0\n", chartDefaults, "manifest-v2"))
+                "image:\n  tag: 2.0\n", chartDefaults, manifestV2))
         .create();
   }
 
@@ -165,8 +179,7 @@ class HelmControllerIT {
             null,
             new ParameterizedTypeReference<>() {});
     assertThat(detail.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(detail.getBody())
-        .containsEntry("manifest", "manifest-v2");
+    assertThat((String) detail.getBody().get("manifest")).contains("kind: Deployment");
     assertThat((String) detail.getBody().get("values")).contains("tag: 2.0");
     @SuppressWarnings("unchecked")
     Map<String, Object> release = (Map<String, Object>) detail.getBody().get("release");
@@ -181,6 +194,23 @@ class HelmControllerIT {
     assertThat(history.get(1))
         .containsEntry("revision", 2)
         .containsEntry("status", "deployed");
+
+    ResponseEntity<List<Map<String, Object>>> resources =
+        restTemplate.exchange(
+            url("/api/clusters/ctx/helm/releases/apps/wordpress/resources"),
+            HttpMethod.GET,
+            null,
+            new ParameterizedTypeReference<>() {});
+    assertThat(resources.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(resources.getBody()).hasSize(2);
+    assertThat(resources.getBody().get(0))
+        .containsEntry("kind", "Deployment")
+        .containsEntry("pluralKind", "deployments")
+        .containsEntry("name", "wordpress-web");
+    assertThat(resources.getBody().get(1))
+        .containsEntry("kind", "Service")
+        .containsEntry("pluralKind", "services")
+        .containsEntry("name", "wordpress-svc");
 
     ResponseEntity<Void> disconnect =
         restTemplate.postForEntity(url("/api/clusters/ctx/disconnect"), null, Void.class);

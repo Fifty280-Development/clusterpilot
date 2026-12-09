@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { HelmPage } from "./HelmPage";
+import { HelmDetailPage, HelmPage } from "./HelmPage";
 import { MetricsPage } from "./MetricsPage";
 import { ForwardsPage } from "./ForwardsPage";
 import { HealthPage } from "./HealthPage";
@@ -100,6 +100,43 @@ describe("HelmPage", () => {
       await screen.findByText("Helm CLI unavailable (read-only)"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Install" })).toBeDisabled();
+  });
+});
+
+describe("HelmDetailPage", () => {
+  it("renders release detail and constituent resources with links", async () => {
+    stubFetch({
+      "/helm/releases/web/nginx/resources": [
+        {
+          kind: "Deployment",
+          pluralKind: "deployments",
+          name: "nginx-deploy",
+          namespace: "web",
+          apiVersion: "apps/v1",
+          status: "Ready",
+          ready: true,
+          age: "2026-12-09T10:00:00Z",
+        },
+      ],
+      "/helm/releases/web/nginx": {
+        release: {
+          name: "nginx",
+          namespace: "web",
+          chart: "nginx",
+          chartVersion: "1.2.3",
+          revision: 4,
+          status: "deployed",
+        },
+        values: "replicas: 2",
+        manifest: "---\\napiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  name: nginx-deploy\\n",
+        history: [{ revision: 4, status: "deployed", updated: "2026-12-09T10:00:00Z" }],
+      },
+    });
+    renderAt(<HelmDetailPage />, "/helm/web/nginx", "/helm/:namespace/:name");
+    expect(await screen.findByText("nginx-deploy")).toBeInTheDocument();
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "nginx-deploy" });
+    expect(link).toHaveAttribute("href", "/r/deployments/web/nginx-deploy");
   });
 });
 

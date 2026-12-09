@@ -17,9 +17,11 @@ import {
   useHelmOp,
   useHelmRelease,
   useHelmReleases,
+  useHelmResources,
 } from "@/hooks/tools";
 import { useShell } from "@/stores/shell";
 import { toast } from "@/stores/toast";
+import { cn } from "@/lib/utils";
 import type { components } from "@/api/schema";
 
 type HelmOpStatus = components["schemas"]["HelmOpStatus"];
@@ -265,6 +267,7 @@ export function HelmDetailPage() {
     error,
     refetch,
   } = useHelmRelease(context, namespace, name);
+  const { data: resList, isLoading: resLoading } = useHelmResources(context, namespace, name);
   const { data: availability } = useHelmAvailability(context);
   const qc = useQueryClient();
   const [opId, setOpId] = useState<string | null>(null);
@@ -308,6 +311,7 @@ export function HelmDetailPage() {
 
   const isHelmCliAvailable = availability?.available ?? true;
   const r = d.release;
+  const resources = Array.isArray(resList) ? resList : [];
 
   return (
     <div className="flex h-full flex-col overflow-auto text-sm">
@@ -382,14 +386,102 @@ export function HelmDetailPage() {
             Rollback
           </Button>
         </div>
-        <h3 className="mt-3 font-medium">History</h3>
-        {(d.history ?? []).map((h) => (
-          <p key={h.revision} className="text-xs">
-            r{h.revision} — {h.status} — {h.updated}
-          </p>
-        ))}
-        <h3 className="mt-3 font-medium">Values</h3>
-        <pre className="text-xs">{d.values ?? "—"}</pre>
+        <section className="mb-4 overflow-hidden rounded-md border border-border">
+          <header className="flex items-center justify-between border-b bg-card px-4 py-2 shrink-0">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Resources
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                {resList?.length ?? 0}
+              </span>
+            </div>
+          </header>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Kind</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Namespace</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Age</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {resLoading && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-4 text-center text-xs text-muted-foreground">
+                    Loading constituent resources…
+                  </TableCell>
+                </TableRow>
+              )}
+              {!resLoading && resources.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-4 text-center text-xs text-muted-foreground">
+                    No resources found for this release.
+                  </TableCell>
+                </TableRow>
+              )}
+              {resources.map((res) => (
+                <TableRow key={`${res.kind}/${res.namespace}/${res.name}`}>
+                  <TableCell className="font-medium text-xs uppercase tracking-wide text-muted-foreground">
+                    {res.kind}
+                  </TableCell>
+                  <TableCell>
+                    <Link
+                      to={`/r/${res.pluralKind}/${res.namespace}/${res.name}`}
+                      className="font-medium text-sky-400 hover:underline"
+                    >
+                      {res.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{res.namespace}</TableCell>
+                  <TableCell>
+                    <span
+                      className={cn(
+                        "rounded px-1.5 py-0.5 text-xs font-medium",
+                        res.ready
+                          ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                          : "bg-red-500/10 text-red-400 border border-red-500/20",
+                      )}
+                    >
+                      {res.status}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {res.age ? new Date(res.age).toLocaleString() : "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
+
+        <section className="mb-4 overflow-hidden rounded-md border border-border">
+          <header className="border-b bg-card px-4 py-2 shrink-0">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              History
+            </h3>
+          </header>
+          <div className="p-4 space-y-1">
+            {(d.history ?? []).map((h) => (
+              <p key={h.revision} className="text-xs">
+                r{h.revision} — {h.status} — {h.updated}
+              </p>
+            ))}
+          </div>
+        </section>
+
+        <section className="mb-4 overflow-hidden rounded-md border border-border">
+          <header className="border-b bg-card px-4 py-2 shrink-0">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Values
+            </h3>
+          </header>
+          <div className="p-4">
+            <pre className="text-xs font-mono overflow-auto">{d.values ?? "—"}</pre>
+          </div>
+        </section>
       </div>
     </div>
   );

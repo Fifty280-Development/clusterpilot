@@ -47,6 +47,7 @@ export function DetailPage() {
   }>();
   const context = useShell((s) => s.context);
   const [yamlOpen, setYamlOpen] = useState(false);
+  const [showLastApplied, setShowLastApplied] = useState(false);
   const ns = namespace === "_all" ? undefined : namespace;
   const { data: d, isLoading, error, refetch } = useDetail(context, kind, ns, name);
   const { data: clusters } = useClusters();
@@ -185,6 +186,47 @@ export function DetailPage() {
                   })}
                 </p>
               )}
+            {(() => {
+              const helmRelease =
+                d.metadata?.labels?.["app.kubernetes.io/instance"] ||
+                d.metadata?.labels?.["release"];
+              const targetNs = ns ?? d.namespace;
+              return helmRelease && targetNs ? (
+                <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span>Managed by:</span>
+                  <Link
+                    to={`/helm/${targetNs}/${helmRelease}`}
+                    className="inline-flex items-center gap-1 rounded bg-sky-500/10 px-1.5 py-0.5 text-sky-400 border border-sky-500/20 hover:underline"
+                  >
+                    Helm ({helmRelease})
+                  </Link>
+                </div>
+              ) : null;
+            })()}
+            {(() => {
+              const lastApplied =
+                d.metadata?.annotations?.[
+                  "kubectl.kubernetes.io/last-applied-configuration"
+                ];
+              return lastApplied ? (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    className="text-xs text-sky-400 hover:underline"
+                    onClick={() => setShowLastApplied((s) => !s)}
+                  >
+                    {showLastApplied
+                      ? "Hide Last Applied Configuration"
+                      : "Show Last Applied Configuration"}
+                  </button>
+                  {showLastApplied && (
+                    <pre className="mt-1 max-h-60 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px]">
+                      {lastApplied}
+                    </pre>
+                  )}
+                </div>
+              ) : null;
+            })()}
           </Section>
 
           {d.conditions && d.conditions.length > 0 && (
