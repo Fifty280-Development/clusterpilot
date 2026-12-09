@@ -213,6 +213,52 @@ class ReleaseDecoderTest {
     assertThat(ReleaseDecoder.decode(releaseSecretWith(HelmFixtures.gzip(proto)))).isEmpty();
   }
 
+  @Test
+  void helm3_json_envelope_decodes() {
+    String json =
+        """
+        {
+          "name": "argocd",
+          "namespace": "argocd",
+          "version": 1,
+          "info": {
+            "status": "deployed",
+            "first_deployed": "2026-11-16T16:24:58.93039574Z",
+            "last_deployed": "2026-11-16T16:24:58.93039574Z"
+          },
+          "chart": {
+            "metadata": {
+              "name": "argo-cd",
+              "version": "10.3.2"
+            },
+            "values": {
+              "server": { "replicas": 2 }
+            }
+          },
+          "config": {
+            "server": { "replicas": 3 }
+          },
+          "manifest": "---\\napiVersion: v1\\nkind: ConfigMap\\nmetadata:\\n  name: test\\n"
+        }
+        """;
+    byte[] gzipped = HelmFixtures.gzip(json.getBytes(StandardCharsets.UTF_8));
+    Secret secret = releaseSecretWith(gzipped);
+
+    Optional<DecodedRelease> decoded = ReleaseDecoder.decode(secret);
+    assertThat(decoded).isPresent();
+    DecodedRelease r = decoded.orElseThrow();
+    assertThat(r.name()).isEqualTo("argocd");
+    assertThat(r.namespace()).isEqualTo("apps");
+    assertThat(r.chart()).isEqualTo("argo-cd");
+    assertThat(r.chartVersion()).isEqualTo("10.3.2");
+    assertThat(r.revision()).isEqualTo(1);
+    assertThat(r.status()).isEqualTo("deployed");
+    assertThat(r.updated()).isEqualTo(Instant.parse("2026-11-16T16:24:58.93039574Z"));
+    assertThat(r.userValues()).contains("replicas");
+    assertThat(r.chartValues()).contains("replicas");
+    assertThat(r.manifest()).contains("kind: ConfigMap");
+  }
+
   private static Secret releaseSecretWith(byte[] gzipPayload) {
     return new SecretBuilder()
         .withNewMetadata()

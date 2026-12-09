@@ -65,6 +65,42 @@ describe("HelmPage", () => {
     expect(await screen.findByText("nginx")).toBeInTheDocument();
     expect(screen.getByText("deployed")).toBeInTheDocument();
   });
+
+  it("renders empty state when no releases exist", async () => {
+    stubFetch({
+      "/helm/releases": [],
+    });
+    renderAt(<HelmPage />, "/helm", "/helm");
+    expect(
+      await screen.findByText(/No Helm releases found on cluster/i),
+    ).toBeInTheDocument();
+  });
+
+  it("renders prompt to connect when context is null", async () => {
+    useShell.setState({ context: null });
+    renderAt(<HelmPage />, "/helm", "/helm");
+    expect(await screen.findByText("No cluster connected")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Connect a cluster" }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders availability warning and disables install when Helm CLI is unavailable", async () => {
+    stubFetch({
+      "/helm/releases": [],
+      "/helm/availability": {
+        available: false,
+        path: null,
+        source: null,
+        version: null,
+      },
+    });
+    renderAt(<HelmPage />, "/helm", "/helm");
+    expect(
+      await screen.findByText("Helm CLI unavailable (read-only)"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install" })).toBeDisabled();
+  });
 });
 
 describe("MetricsPage", () => {

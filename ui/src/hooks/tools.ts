@@ -6,14 +6,29 @@ async function unwrap<T>(data: T | undefined, error: unknown): Promise<T> {
   return data as T;
 }
 
-export const useHelmReleases = (ctx: string | null) =>
+export const useHelmReleases = (ctx: string | null, ns?: string) =>
   useQuery({
-    queryKey: ["helm", ctx],
+    queryKey: ["helm", ctx, ns],
     enabled: !!ctx,
     queryFn: async () =>
       unwrap(
         ...(await api.GET("/api/clusters/{context}/helm/releases", {
-          params: { path: { context: ctx! } },
+          params: {
+            path: { context: ctx! },
+            query: { namespace: ns },
+          },
+        }).then((r) => [r.data, r.error] as const)),
+      ),
+  });
+
+export const useHelmAvailability = (ctx: string | null) =>
+  useQuery({
+    queryKey: ["helm-availability", ctx],
+    enabled: !!ctx,
+    queryFn: async () =>
+      unwrap(
+        ...(await api.GET("/api/clusters/{ctx}/helm/availability", {
+          params: { path: { ctx: ctx! } },
         }).then((r) => [r.data, r.error] as const)),
       ),
   });

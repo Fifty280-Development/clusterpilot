@@ -1644,7 +1644,7 @@ export interface components {
             name?: string;
             /**
              * @description kubectl-style display type: string | integer | boolean | number | IntOrString | Object | []<type> | map[string]<type>
-             * @example []
+             * @example []Object
              */
             type?: string;
             /** @description The schema's description text */
@@ -5637,7 +5637,10 @@ export interface operations {
     };
     list_3: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Namespace scope (optional) */
+                namespace?: string;
+            };
             header?: never;
             path: {
                 /** @description Connected context name */

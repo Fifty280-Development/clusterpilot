@@ -140,6 +140,24 @@ class HelmControllerIT {
         .containsEntry("status", "deployed")
         .containsEntry("updated", "2026-11-10T12:00:00Z");
 
+    ResponseEntity<List<Map<String, Object>>> listFiltered =
+        restTemplate.exchange(
+            url("/api/clusters/ctx/helm/releases?namespace=apps"),
+            HttpMethod.GET,
+            null,
+            new ParameterizedTypeReference<>() {});
+    assertThat(listFiltered.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(listFiltered.getBody()).hasSize(1);
+
+    ResponseEntity<List<Map<String, Object>>> listEmpty =
+        restTemplate.exchange(
+            url("/api/clusters/ctx/helm/releases?namespace=other"),
+            HttpMethod.GET,
+            null,
+            new ParameterizedTypeReference<>() {});
+    assertThat(listEmpty.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(listEmpty.getBody()).isEmpty();
+
     ResponseEntity<Map<String, Object>> detail =
         restTemplate.exchange(
             url("/api/clusters/ctx/helm/releases/apps/wordpress"),

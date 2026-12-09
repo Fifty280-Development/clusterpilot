@@ -76,7 +76,17 @@ public class HelmService {
    * @throws UnknownConnectionException no managed connection for the context
    */
   public List<HelmRelease> list(String context) {
-    return byRelease(decodeAll(session(context))).values().stream()
+    return list(context, null);
+  }
+
+  /**
+   * Latest revision of every release on {@code context} optionally narrowed
+   * to {@code namespace}, sorted by (namespace, name).
+   *
+   * @throws UnknownConnectionException no managed connection for the context
+   */
+  public List<HelmRelease> list(String context, String namespace) {
+    return byRelease(decodeAll(session(context), namespace)).values().stream()
         .map(revisions -> revisions.get(revisions.size() - 1))
         .filter(r -> !DELETED_STATUS.equals(r.status())) // helm list parity
         .map(HelmService::toRelease)
@@ -122,11 +132,16 @@ public class HelmService {
    * helm-owned-but-not-release secret).
    */
   private List<DecodedRelease> decodeAll(ClusterSession session) {
+    return decodeAll(session, null);
+  }
+
+  private List<DecodedRelease> decodeAll(ClusterSession session, String namespace) {
+    var op = session.client().secrets();
+    var scoped = (namespace != null && !namespace.isBlank())
+        ? op.inNamespace(namespace)
+        : op.inAnyNamespace();
     return decode(
-        session
-            .client()
-            .secrets()
-            .inAnyNamespace()
+        scoped
             .withLabel(HELM_OWNER_LABEL, HELM_OWNER)
             .list()
             .getItems());

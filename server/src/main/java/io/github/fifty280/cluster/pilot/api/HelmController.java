@@ -1,5 +1,6 @@
 package io.github.fifty280.cluster.pilot.api;
 
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.github.fifty280.cluster.pilot.cluster.ClusterConnectionManager.UnknownConnectionException;
 import io.github.fifty280.cluster.pilot.helm.HelmService;
 import io.github.fifty280.cluster.pilot.helm.HelmService.ReleaseNotFoundException;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -58,8 +60,11 @@ public class HelmController {
   public List<HelmRelease> list(
       @Parameter(description = "Connected context name")
           @PathVariable
-          String context) {
-    return helm.list(context);
+          String context,
+      @Parameter(description = "Namespace scope (optional)")
+          @RequestParam(required = false)
+          String namespace) {
+    return helm.list(context, namespace);
   }
 
   @Operation(
@@ -85,6 +90,12 @@ public class HelmController {
           String namespace,
       @Parameter(description = "Release name") @PathVariable String name) {
     return helm.detail(context, namespace, name);
+  }
+
+  @ExceptionHandler(KubernetesClientException.class)
+  ResponseEntity<Map<String, String>> clusterError(KubernetesClientException e) {
+    int code = e.getCode() > 0 ? e.getCode() : 502;
+    return ResponseEntity.status(code).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "Kubernetes API error"));
   }
 
   @ExceptionHandler({UnknownConnectionException.class, ReleaseNotFoundException.class})
