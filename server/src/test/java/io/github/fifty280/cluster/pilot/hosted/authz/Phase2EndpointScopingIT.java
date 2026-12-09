@@ -135,10 +135,18 @@ class Phase2EndpointScopingIT {
     Files.writeString(
         stubHelm,
         "#!/bin/sh\n"
-            + "printf '%s' \"$KUBECONFIG\" > \"" + stubDir + "/$1-$2-kubeconfig-path.txt\"\n"
-            + "cat \"$KUBECONFIG\" > \"" + stubDir + "/$1-$2-kubeconfig-content.txt\"\n"
+            + "printf '%s' \"$KUBECONFIG\" > \"" + stubDir.toString().replace('\\', '/') + "/$1-$2-kubeconfig-path.txt\"\n"
+            + "cat \"$KUBECONFIG\" > \"" + stubDir.toString().replace('\\', '/') + "/$1-$2-kubeconfig-content.txt\"\n"
             + "echo \"$1 $2 done\"\nexit 0\n");
-    Files.setPosixFilePermissions(stubHelm, PosixFilePermissions.fromString("rwx------"));
+    setExecutable(stubHelm);
+  }
+
+  private static void setExecutable(Path path) throws IOException {
+    try {
+      Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
+    } catch (UnsupportedOperationException ignored) {
+      path.toFile().setExecutable(true);
+    }
   }
 
   @AfterAll

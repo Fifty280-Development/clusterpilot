@@ -7,18 +7,30 @@ import io.github.fifty280.cluster.pilot.helm.ReleaseDecoder.DecodedRelease;
 import io.github.fifty280.cluster.pilot.helm.dto.HelmRelease;
 import io.github.fifty280.cluster.pilot.helm.dto.HelmReleaseDetail;
 import io.github.fifty280.cluster.pilot.helm.dto.HelmReleaseDetail.HelmRevision;
+import io.github.fifty280.cluster.pilot.helm.dto.HelmReleaseResource;
+import io.github.fifty280.cluster.pilot.resource.KindRegistry;
+import io.fabric8.kubernetes.api.model.HasMetadata;
+import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.Secret;
+import io.fabric8.kubernetes.api.model.apps.Deployment;
+import io.fabric8.kubernetes.api.model.batch.v1.Job;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MappingIterator;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
@@ -64,9 +76,16 @@ public class HelmService {
   private static final YAMLMapper YAML = new YAMLMapper();
 
   private final ClusterConnectionManager connections;
+  private final KindRegistry kinds;
 
   public HelmService(ClusterConnectionManager connections) {
+    this(connections, new KindRegistry());
+  }
+
+  @Autowired
+  public HelmService(ClusterConnectionManager connections, KindRegistry kinds) {
     this.connections = connections;
+    this.kinds = kinds;
   }
 
   /**
@@ -76,7 +95,17 @@ public class HelmService {
    * @throws UnknownConnectionException no managed connection for the context
    */
   public List<HelmRelease> list(String context) {
-    return byRelease(decodeAll(session(context))).values().stream()
+    return list(context, null);
+  }
+
+  /**
+   * Latest revision of every release on {@code context} optionally narrowed
+   * to {@code namespace}, sorted by (namespace, name).
+   *
+   * @throws UnknownConnectionException no managed connection for the context
+   */
+  public List<HelmRelease> list(String context, String namespace) {
+    return byRelease(decodeAll(session(context), namespace)).values().stream()
         .map(revisions -> revisions.get(revisions.size() - 1))
         .filter(r -> !DELETED_STATUS.equals(r.status())) // helm list parity
         .map(HelmService::toRelease)
@@ -107,6 +136,158 @@ public class HelmService {
             .toList());
   }
 
+  /**
+   * Constituent Kubernetes objects belonging to the Helm release, combining
+   * declared manifest resources with live label-associated objects.
+   */
+  public List<HelmReleaseResource> resources(String context, String namespace, String name) {
+    HelmReleaseDetail releaseDetail = detail(context, namespace, name);
+    ClusterSession session = session(context);
+
+    List<HelmReleaseResource> declared = parseManifestResources(releaseDetail.manifest(), namespace);
+    Map<String, HelmReleaseResource> merged = new LinkedHashMap<>();
+    for (HelmReleaseResource r : declared) {
+      merged.put(resourceKey(r.kind(), r.namespace(), r.name()), r);
+    }
+
+    Set<String> searchKinds = Set.of(
+        "deployments", "statefulsets", "daemonsets", "replicasets", "jobs", "cronjobs",
+        "pods", "services", "ingresses", "configmaps", "secrets", "persistentvolumeclaims");
+
+    for (String plural : searchKinds) {
+      kinds.resolve(plural).ifPresent(kd -> {
+        try {
+          var client = session.client();
+          List<? extends HasMetadata> items = kd.operation(client).inNamespace(namespace)
+              .withLabel("app.kubernetes.io/instance", name).list().getItems();
+          if (items.isEmpty()) {
+            items = kd.operation(client).inNamespace(namespace)
+                .withLabel("release", name).list().getItems();
+          }
+          for (HasMetadata obj : items) {
+            String k = obj.getKind();
+            String n = obj.getMetadata().getName();
+            String ns = obj.getMetadata().getNamespace() != null ? obj.getMetadata().getNamespace() : namespace;
+            String age = obj.getMetadata().getCreationTimestamp();
+            String status = resolveStatus(obj);
+            boolean ready = isReady(status);
+            merged.put(resourceKey(k, ns, n), new HelmReleaseResource(
+                k, kd.kind(), n, ns, obj.getApiVersion(), status, ready, age));
+          }
+        } catch (Exception e) {
+          log.debug("error querying live resources for kind {} in release {}: {}", plural, name, e.getMessage());
+        }
+      });
+    }
+
+    for (Map.Entry<String, HelmReleaseResource> entry : merged.entrySet()) {
+      HelmReleaseResource r = entry.getValue();
+      if ("Declared".equals(r.status())) {
+        kinds.resolve(r.kind()).ifPresent(kd -> {
+          try {
+            var op = kd.operation(session.client());
+            HasMetadata live = kd.namespaced()
+                ? (HasMetadata) op.inNamespace(r.namespace()).withName(r.name()).get()
+                : (HasMetadata) op.withName(r.name()).get();
+            if (live != null) {
+              String age = live.getMetadata().getCreationTimestamp();
+              String status = resolveStatus(live);
+              boolean ready = isReady(status);
+              entry.setValue(new HelmReleaseResource(r.kind(), kd.kind(), r.name(), r.namespace(), r.apiVersion(), status, ready, age));
+            } else {
+              entry.setValue(new HelmReleaseResource(r.kind(), r.pluralKind(), r.name(), r.namespace(), r.apiVersion(), "Missing", false, null));
+            }
+          } catch (Exception e) {
+            entry.setValue(new HelmReleaseResource(r.kind(), r.pluralKind(), r.name(), r.namespace(), r.apiVersion(), "Missing", false, null));
+          }
+        });
+      }
+    }
+
+    List<HelmReleaseResource> result = new ArrayList<>(merged.values());
+    result.sort(Comparator.comparing(HelmReleaseResource::kind).thenComparing(HelmReleaseResource::name));
+    return result;
+  }
+
+  /**
+   * Parses multi-document release YAML into declared resource identifiers.
+   */
+  public List<HelmReleaseResource> parseManifestResources(String manifestYaml, String releaseNamespace) {
+    if (manifestYaml == null || manifestYaml.isBlank()) {
+      return List.of();
+    }
+    List<HelmReleaseResource> list = new ArrayList<>();
+    try {
+      MappingIterator<JsonNode> it = YAML.readerFor(JsonNode.class).readValues(manifestYaml);
+      while (it.hasNext()) {
+        JsonNode doc = it.next();
+        if (doc == null || !doc.isObject() || doc.isEmpty()) {
+          continue;
+        }
+        String kind = doc.path("kind").asString(null);
+        String apiVersion = doc.path("apiVersion").asString(null);
+        JsonNode metadata = doc.path("metadata");
+        String name = metadata.path("name").asString(null);
+        if (kind == null || kind.isBlank() || name == null || name.isBlank()) {
+          continue;
+        }
+        String ns = metadata.path("namespace").asString(releaseNamespace);
+        if (ns == null || ns.isBlank()) {
+          ns = releaseNamespace;
+        }
+        String plural = pluralKind(kind);
+        list.add(new HelmReleaseResource(kind, plural, name, ns, apiVersion, "Declared", true, null));
+      }
+    } catch (Exception e) {
+      log.warn("Failed to parse helm manifest YAML documents: {}", e.getMessage());
+    }
+    return list;
+  }
+
+  private static String resourceKey(String kind, String namespace, String name) {
+    return (kind != null ? kind.toLowerCase(Locale.ROOT) : "") + "/" + (namespace != null ? namespace : "") + "/" + name;
+  }
+
+  private String pluralKind(String kind) {
+    if (kinds == null || kind == null) {
+      return kind != null ? kind.toLowerCase(Locale.ROOT) + "s" : "";
+    }
+    return kinds.resolve(kind).map(KindRegistry.KindDef::kind).orElseGet(() -> kind.toLowerCase(Locale.ROOT) + "s");
+  }
+
+  private static String resolveStatus(HasMetadata obj) {
+    if (obj instanceof Deployment d) {
+      var s = d.getStatus();
+      if (s != null) {
+        int replicas = s.getReplicas() != null ? s.getReplicas() : 0;
+        int ready = s.getReadyReplicas() != null ? s.getReadyReplicas() : 0;
+        return ready + "/" + replicas + " Ready";
+      }
+      return "Active";
+    }
+    if (obj instanceof Pod p) {
+      var s = p.getStatus();
+      return s != null && s.getPhase() != null ? s.getPhase() : "Running";
+    }
+    if (obj instanceof Job j) {
+      var s = j.getStatus();
+      if (s != null && s.getSucceeded() != null && s.getSucceeded() > 0) {
+        return "Completed";
+      }
+      if (s != null && s.getFailed() != null && s.getFailed() > 0) {
+        return "Failed";
+      }
+      return "Running";
+    }
+    return "Active";
+  }
+
+  private static boolean isReady(String status) {
+    if (status == null) return false;
+    String s = status.toLowerCase(Locale.ROOT);
+    return !s.contains("missing") && !s.contains("failed") && !s.contains("error") && !s.contains("0/");
+  }
+
   // ---- secret collection --------------------------------------------------
 
   private ClusterSession session(String context) {
@@ -122,11 +303,16 @@ public class HelmService {
    * helm-owned-but-not-release secret).
    */
   private List<DecodedRelease> decodeAll(ClusterSession session) {
+    return decodeAll(session, null);
+  }
+
+  private List<DecodedRelease> decodeAll(ClusterSession session, String namespace) {
+    var op = session.client().secrets();
+    var scoped = (namespace != null && !namespace.isBlank())
+        ? op.inNamespace(namespace)
+        : op.inAnyNamespace();
     return decode(
-        session
-            .client()
-            .secrets()
-            .inAnyNamespace()
+        scoped
             .withLabel(HELM_OWNER_LABEL, HELM_OWNER)
             .list()
             .getItems());

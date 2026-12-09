@@ -114,9 +114,17 @@ class Phase2MutationPolicyIT {
     Files.writeString(
         stubHelm,
         "#!/bin/sh\ntouch \""
-            + stubDir
+            + stubDir.toString().replace('\\', '/')
             + "/helm-ran-$1\"\necho \"$1 done\"\nexit 0\n");
-    Files.setPosixFilePermissions(stubHelm, PosixFilePermissions.fromString("rwx------"));
+    setExecutable(stubHelm);
+  }
+
+  private static void setExecutable(Path path) throws IOException {
+    try {
+      Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
+    } catch (UnsupportedOperationException ignored) {
+      path.toFile().setExecutable(true);
+    }
   }
 
   @AfterAll

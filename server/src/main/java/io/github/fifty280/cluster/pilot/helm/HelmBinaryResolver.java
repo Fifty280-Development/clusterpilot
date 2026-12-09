@@ -17,7 +17,9 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.LongSupplier;
 import java.util.zip.GZIPInputStream;
@@ -298,7 +300,14 @@ public class HelmBinaryResolver {
    */
   private static String probeVersion(Path helm) {
     try {
-      Process process = new ProcessBuilder(helm.toString(), "version", "--short").start();
+      List<String> cmd = new ArrayList<>();
+      if ("windows".equals(detectOs()) && !helm.toString().toLowerCase(Locale.ROOT).endsWith(".exe")) {
+        cmd.add("sh");
+      }
+      cmd.add(helm.toString());
+      cmd.add("version");
+      cmd.add("--short");
+      Process process = new ProcessBuilder(cmd).start();
       if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
         process.destroyForcibly();
         return null;

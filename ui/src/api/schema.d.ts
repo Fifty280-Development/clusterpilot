@@ -1178,6 +1178,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clusters/{context}/helm/releases/{namespace}/{name}/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Helm release resources
+         * @description Constituent Kubernetes objects belonging to a Helm release with live status.
+         */
+        get: operations["resources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clusters/{context}/health": {
         parameters: {
             query?: never;
@@ -1644,7 +1664,7 @@ export interface components {
             name?: string;
             /**
              * @description kubectl-style display type: string | integer | boolean | number | IntOrString | Object | []<type> | map[string]<type>
-             * @example []
+             * @example []Object
              */
             type?: string;
             /** @description The schema's description text */
@@ -1890,6 +1910,49 @@ export interface components {
             revision?: number;
             status?: string;
             updated?: string;
+        };
+        /** @description A Kubernetes object associated with a Helm release. */
+        HelmReleaseResource: {
+            /**
+             * @description Kubernetes kind name
+             * @example Deployment
+             */
+            kind?: string;
+            /**
+             * @description Plural kind identifier used for route navigation
+             * @example deployments
+             */
+            pluralKind?: string;
+            /**
+             * @description Resource name
+             * @example my-service
+             */
+            name?: string;
+            /**
+             * @description Resource namespace
+             * @example default
+             */
+            namespace?: string;
+            /**
+             * @description API version
+             * @example apps/v1
+             */
+            apiVersion?: string;
+            /**
+             * @description Live status summary
+             * @example Ready
+             */
+            status?: string;
+            /**
+             * @description Readiness flag
+             * @example true
+             */
+            ready?: boolean;
+            /**
+             * @description Creation timestamp (ISO-8601)
+             * @example 2026-12-09T17:00:00Z
+             */
+            age?: string;
         };
         HealthSummary: {
             context?: string;
@@ -5637,7 +5700,10 @@ export interface operations {
     };
     list_3: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Namespace scope (optional) */
+                namespace?: string;
+            };
             header?: never;
             path: {
                 /** @description Connected context name */
@@ -5713,6 +5779,49 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HelmReleaseDetail"];
+                };
+            };
+        };
+    };
+    resources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Connected context name */
+                context: string;
+                /** @description Release namespace */
+                namespace: string;
+                /** @description Release name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Constituent resources list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HelmReleaseResource"][];
+                };
+            };
+            /** @description Unauthenticated — hosted mode requires an OIDC session cookie or Bearer JWT (never emitted in local mode) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Release not found or no managed connection — body is {"error": "…"} */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HelmReleaseResource"][];
                 };
             };
         };

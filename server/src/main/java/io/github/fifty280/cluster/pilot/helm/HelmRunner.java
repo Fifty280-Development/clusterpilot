@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -104,7 +105,15 @@ public class HelmRunner {
     StderrBuffer stderr = new StderrBuffer();
     try {
       kubeconfigFile = writeKubeconfig(kubeconfig);
-      ProcessBuilder builder = new ProcessBuilder(argv);
+      List<String> command;
+      if (isWindows() && isShellScript(argv.get(0))) {
+        command = new ArrayList<>();
+        command.add("sh");
+        command.addAll(argv);
+      } else {
+        command = argv;
+      }
+      ProcessBuilder builder = new ProcessBuilder(command);
       builder.environment().put("KUBECONFIG", kubeconfigFile.toAbsolutePath().toString());
       process = builder.start();
 
@@ -312,5 +321,26 @@ public class HelmRunner {
       String captured = out.toString(StandardCharsets.UTF_8);
       return truncated ? captured + STDERR_TRUNCATED_MARKER : captured;
     }
+  }
+
+  private static boolean isWindows() {
+    return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+  }
+
+  private static boolean isShellScript(String path) {
+    if (path.toLowerCase(java.util.Locale.ROOT).endsWith(".sh")) {
+      return true;
+    }
+    try {
+      Path p = Path.of(path);
+      if (Files.isRegularFile(p)) {
+        try (InputStream in = Files.newInputStream(p)) {
+          byte[] magic = in.readNBytes(2);
+          return magic.length == 2 && magic[0] == '#' && magic[1] == '!';
+        }
+      }
+    } catch (Exception ignored) {
+    }
+    return false;
   }
 }

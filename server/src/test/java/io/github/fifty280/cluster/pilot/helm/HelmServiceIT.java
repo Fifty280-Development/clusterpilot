@@ -127,6 +127,13 @@ class HelmServiceIT {
     assertThat(wordpress.revision()).isEqualTo(2);
     assertThat(wordpress.status()).isEqualTo("deployed");
     assertThat(wordpress.updated()).isEqualTo("2026-11-10T12:00:00Z");
+
+    List<HelmRelease> appsOnly = service.list("ctx", "apps");
+    assertThat(appsOnly).hasSize(1);
+    assertThat(appsOnly.get(0).name()).isEqualTo("wordpress");
+
+    List<HelmRelease> none = service.list("ctx", "nonexistent");
+    assertThat(none).isEmpty();
   }
 
   @Test

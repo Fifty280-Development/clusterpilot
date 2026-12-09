@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { HelmPage } from "./HelmPage";
+import { HelmDetailPage, HelmPage } from "./HelmPage";
 import { MetricsPage } from "./MetricsPage";
 import { ForwardsPage } from "./ForwardsPage";
 import { HealthPage } from "./HealthPage";
@@ -64,6 +64,79 @@ describe("HelmPage", () => {
     renderAt(<HelmPage />, "/helm", "/helm");
     expect(await screen.findByText("nginx")).toBeInTheDocument();
     expect(screen.getByText("deployed")).toBeInTheDocument();
+  });
+
+  it("renders empty state when no releases exist", async () => {
+    stubFetch({
+      "/helm/releases": [],
+    });
+    renderAt(<HelmPage />, "/helm", "/helm");
+    expect(
+      await screen.findByText(/No Helm releases found on cluster/i),
+    ).toBeInTheDocument();
+  });
+
+  it("renders prompt to connect when context is null", async () => {
+    useShell.setState({ context: null });
+    renderAt(<HelmPage />, "/helm", "/helm");
+    expect(await screen.findByText("No cluster connected")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Connect a cluster" }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders availability warning and disables install when Helm CLI is unavailable", async () => {
+    stubFetch({
+      "/helm/releases": [],
+      "/helm/availability": {
+        available: false,
+        path: null,
+        source: null,
+        version: null,
+      },
+    });
+    renderAt(<HelmPage />, "/helm", "/helm");
+    expect(
+      await screen.findByText("Helm CLI unavailable (read-only)"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install" })).toBeDisabled();
+  });
+});
+
+describe("HelmDetailPage", () => {
+  it("renders release detail and constituent resources with links", async () => {
+    stubFetch({
+      "/helm/releases/web/nginx/resources": [
+        {
+          kind: "Deployment",
+          pluralKind: "deployments",
+          name: "nginx-deploy",
+          namespace: "web",
+          apiVersion: "apps/v1",
+          status: "Ready",
+          ready: true,
+          age: "2026-12-09T10:00:00Z",
+        },
+      ],
+      "/helm/releases/web/nginx": {
+        release: {
+          name: "nginx",
+          namespace: "web",
+          chart: "nginx",
+          chartVersion: "1.2.3",
+          revision: 4,
+          status: "deployed",
+        },
+        values: "replicas: 2",
+        manifest: "---\\napiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  name: nginx-deploy\\n",
+        history: [{ revision: 4, status: "deployed", updated: "2026-12-09T10:00:00Z" }],
+      },
+    });
+    renderAt(<HelmDetailPage />, "/helm/web/nginx", "/helm/:namespace/:name");
+    expect(await screen.findByText("nginx-deploy")).toBeInTheDocument();
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "nginx-deploy" });
+    expect(link).toHaveAttribute("href", "/r/deployments/web/nginx-deploy");
   });
 });
 
@@ -216,6 +289,42 @@ describe("NamespacesPage", () => {
 
     await userEvent.click(screen.getByText("apps"));
     expect(useShell.getState().namespace).toBe("apps");
+  });
+
+  it("sorts rows when clicking column headers", async () => {
+    stubFetch({
+      "/namespaces/table": { rows: [{ name: "default" }, { name: "apps" }] },
+      "/namespaces/overview": [
+        {
+          name: "apps",
+          status: "Active",
+          health: { failingPods: 5, warningEvents: 1, recentRestarts: 1 },
+          counts: { services: 4, ingresses: 1 },
+        },
+        {
+          name: "default",
+          status: "Active",
+          health: { failingPods: 1, warningEvents: 10, recentRestarts: 0 },
+          counts: { services: 1, ingresses: 0 },
+        },
+      ],
+    });
+    renderAt(<NamespacesPage />, "/namespaces", "/namespaces");
+    await screen.findByText("apps");
+
+    await userEvent.click(
+      screen.getByRole("columnheader", { name: /failing pods/i }),
+    );
+    let rows = screen.getAllByRole("row");
+    expect(within(rows[1]!).getByText("default")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("apps")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("columnheader", { name: /failing pods/i }),
+    );
+    rows = screen.getAllByRole("row");
+    expect(within(rows[1]!).getByText("apps")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("default")).toBeInTheDocument();
   });
 });
 

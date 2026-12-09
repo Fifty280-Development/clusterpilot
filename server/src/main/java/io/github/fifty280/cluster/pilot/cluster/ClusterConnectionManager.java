@@ -405,6 +405,13 @@ public class ClusterConnectionManager implements DisposableBean {
         config,
         context,
         KubeConfigUtils.parseConfigFromString(new String(kubeconfig, StandardCharsets.UTF_8)));
+    if (config.getRequestTimeout() == null || config.getRequestTimeout() <= 10_000) {
+      config.setRequestTimeout(60_000);
+    }
+    config.setMaxConcurrentRequests(128);
+    config.setMaxConcurrentRequestsPerHost(64);
+    config.setRequestRetryBackoffLimit(10);
+    config.setRequestRetryBackoffInterval(200);
     return new KubernetesClientBuilder().withConfig(config).build();
   }
 

@@ -193,9 +193,22 @@ class HelmOpsIT {
 
   private Path stubHelm(String body) throws IOException {
     Path script = dir.resolve("helm-stub-" + System.nanoTime() + ".sh");
-    Files.writeString(script, "#!/bin/sh\nOUT=\"" + dir + "\"\n" + stripShebang(body));
-    Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
+    Files.writeString(
+        script,
+        "#!/bin/sh\nOUT=\""
+            + dir.toString().replace('\\', '/')
+            + "\"\n"
+            + stripShebang(body));
+    setExecutable(script);
     return script;
+  }
+
+  private static void setExecutable(Path path) throws IOException {
+    try {
+      Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
+    } catch (UnsupportedOperationException ignored) {
+      path.toFile().setExecutable(true);
+    }
   }
 
   private static String stripShebang(String body) {

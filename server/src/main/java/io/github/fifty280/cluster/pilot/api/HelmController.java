@@ -1,10 +1,12 @@
 package io.github.fifty280.cluster.pilot.api;
 
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.github.fifty280.cluster.pilot.cluster.ClusterConnectionManager.UnknownConnectionException;
 import io.github.fifty280.cluster.pilot.helm.HelmService;
 import io.github.fifty280.cluster.pilot.helm.HelmService.ReleaseNotFoundException;
 import io.github.fifty280.cluster.pilot.helm.dto.HelmRelease;
 import io.github.fifty280.cluster.pilot.helm.dto.HelmReleaseDetail;
+import io.github.fifty280.cluster.pilot.helm.dto.HelmReleaseResource;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -58,8 +61,11 @@ public class HelmController {
   public List<HelmRelease> list(
       @Parameter(description = "Connected context name")
           @PathVariable
-          String context) {
-    return helm.list(context);
+          String context,
+      @Parameter(description = "Namespace scope (optional)")
+          @RequestParam(required = false)
+          String namespace) {
+    return helm.list(context, namespace);
   }
 
   @Operation(
@@ -85,6 +91,36 @@ public class HelmController {
           String namespace,
       @Parameter(description = "Release name") @PathVariable String name) {
     return helm.detail(context, namespace, name);
+  }
+
+  @Operation(
+      summary = "List Helm release resources",
+      description =
+          "Constituent Kubernetes objects belonging to a Helm release with live status.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Constituent resources list"),
+    @ApiResponse(
+        responseCode = "404",
+        description =
+            "Release not found or no managed connection — body is"
+                + " {\"error\": \"…\"}")
+  })
+  @GetMapping("/{namespace}/{name}/resources")
+  public List<HelmReleaseResource> resources(
+      @Parameter(description = "Connected context name")
+          @PathVariable
+          String context,
+      @Parameter(description = "Release namespace")
+          @PathVariable
+          String namespace,
+      @Parameter(description = "Release name") @PathVariable String name) {
+    return helm.resources(context, namespace, name);
+  }
+
+  @ExceptionHandler(KubernetesClientException.class)
+  ResponseEntity<Map<String, String>> clusterError(KubernetesClientException e) {
+    int code = e.getCode() > 0 ? e.getCode() : 502;
+    return ResponseEntity.status(code).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "Kubernetes API error"));
   }
 
   @ExceptionHandler({UnknownConnectionException.class, ReleaseNotFoundException.class})

@@ -33,80 +33,84 @@ export function KubeconfigsPage() {
   };
 
   return (
-    <div className="h-full overflow-auto p-4 text-sm">
-      <h2 className="mb-1 font-medium">
-        Kubeconfigs
-        <span className="ml-2 text-xs font-normal text-muted-foreground">
-          {saved?.length ?? 0} saved
-        </span>
-      </h2>
-      <p className="mb-3 text-xs text-muted-foreground">
-        {mode === "hosted"
-          ? "Uploaded kubeconfigs are stored encrypted against your account."
-          : "Uploaded kubeconfigs are stored locally under the server."}
-      </p>
-
-      <div className="mb-4 flex items-center gap-2">
-        <input
-          ref={fileRef}
-          type="file"
-          aria-label="kubeconfig file"
-          className="text-xs file:mr-2 file:rounded-sm file:border file:bg-transparent file:px-2 file:py-1 file:text-xs"
-          onChange={(e) => setPicked(e.target.files?.[0] ?? null)}
-        />
-        <Button
-          size="sm"
-          disabled={!picked || save.isPending}
-          onClick={upload}
-        >
-          <Upload className="mr-1 size-3.5" />
-          {save.isPending ? "Uploading…" : "Upload"}
-        </Button>
-      </div>
-
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Source</TableHead>
-            <TableHead>Contexts</TableHead>
-            <TableHead>Added</TableHead>
-            <TableHead className="w-10" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {(saved ?? []).map((k) => (
-            <TableRow key={k.name}>
-              <TableCell className="font-medium">{k.name}</TableCell>
-              <TableCell className="max-w-64 truncate">
-                {k.source ?? "—"}
-              </TableCell>
-              <TableCell>
-                {(k.contexts ?? []).join(", ") || "—"}
-              </TableCell>
-              <TableCell>
-                {k.addedAt ? new Date(k.addedAt).toLocaleString() : "—"}
-              </TableCell>
-              <TableCell>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`delete ${k.name}`}
-                  onClick={() => k.name && del.mutate(k.name)}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {(saved?.length ?? 0) === 0 && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          No saved kubeconfigs — the picker still lists the default
-          kubeconfig&apos;s contexts.
+    <div className="flex h-full flex-col overflow-auto text-sm">
+      <header className="border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex items-center gap-2">
+          <h2 className="font-medium">Kubeconfigs</h2>
+          <span className="text-xs text-muted-foreground">
+            {saved?.length ?? 0} saved
+          </span>
+        </div>
+      </header>
+      <div className="flex-1 overflow-auto p-4">
+        <p className="mb-3 text-xs text-muted-foreground">
+          {mode === "hosted"
+            ? "Uploaded kubeconfigs are stored encrypted against your account."
+            : "Uploaded kubeconfigs are stored locally under the server."}
         </p>
-      )}
+
+        <div className="mb-4 flex items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            aria-label="kubeconfig file"
+            className="text-xs file:mr-2 file:rounded-sm file:border file:bg-transparent file:px-2 file:py-1 file:text-xs"
+            onChange={(e) => setPicked(e.target.files?.[0] ?? null)}
+          />
+          <Button
+            size="sm"
+            disabled={!picked || save.isPending}
+            onClick={upload}
+          >
+            <Upload className="mr-1 size-3.5" />
+            {save.isPending ? "Uploading…" : "Upload"}
+          </Button>
+        </div>
+
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Source</TableHead>
+              <TableHead>Contexts</TableHead>
+              <TableHead>Added</TableHead>
+              <TableHead className="w-10" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(saved ?? []).map((k) => (
+              <TableRow key={k.name}>
+                <TableCell className="font-medium">{k.name}</TableCell>
+                <TableCell className="max-w-64 truncate">
+                  {k.source ?? "—"}
+                </TableCell>
+                <TableCell>
+                  {(k.contexts ?? []).join(", ") || "—"}
+                </TableCell>
+                <TableCell>
+                  {k.addedAt ? new Date(k.addedAt).toLocaleString() : "—"}
+                </TableCell>
+                <TableCell>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`delete ${k.name}`}
+                    onClick={() => k.name && del.mutate(k.name)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {(saved?.length ?? 0) === 0 && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            No saved kubeconfigs — the picker still lists the default
+            kubeconfig&apos;s contexts.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

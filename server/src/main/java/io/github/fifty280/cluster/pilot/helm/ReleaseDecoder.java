@@ -1,6 +1,7 @@
 package io.github.fifty280.cluster.pilot.helm;
 
 import io.fabric8.kubernetes.api.model.Secret;
+import io.github.fifty280.cluster.pilot.json.KubeJson;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.zip.GZIPInputStream;
+import tools.jackson.databind.JsonNode;
 
 /**
  * REQ-105.1 — decodes a {@code helm.sh/release.v1} storage secret into a
@@ -84,10 +86,92 @@ public final class ReleaseDecoder {
       return Optional.empty();
     }
     try {
-      byte[] proto = inflate(encoded);
-      return Optional.ofNullable(parse(proto, namespaceOf(secret)));
+      byte[] payload = inflate(encoded);
+      if (isJson(payload)) {
+        return Optional.ofNullable(parseJson(payload, namespaceOf(secret)));
+      }
+      return Optional.ofNullable(parse(payload, namespaceOf(secret)));
     } catch (RuntimeException e) {
       return Optional.empty();
+    }
+  }
+
+  private static boolean isJson(byte[] bytes) {
+    if (bytes == null || bytes.length == 0) {
+      return false;
+    }
+    for (byte b : bytes) {
+      if (Character.isWhitespace(b)) {
+        continue;
+      }
+      return b == '{';
+    }
+    return false;
+  }
+
+  private static DecodedRelease parseJson(byte[] jsonBytes, String secretNamespace) {
+    try {
+      JsonNode root = KubeJson.MAPPER.readTree(jsonBytes);
+      if (root == null || !root.isObject()) {
+        return null;
+      }
+      String name = root.path("name").asString(null);
+      if (name == null || name.isBlank()) {
+        return null;
+      }
+      String namespace = secretNamespace != null && !secretNamespace.isBlank()
+          ? secretNamespace
+          : root.path("namespace").asString(null);
+      int revision = root.path("version").asInt(1);
+
+      JsonNode info = root.path("info");
+      String status = info.path("status").asString("unknown");
+      String lastDeployedStr = info.path("last_deployed").asString(null);
+      if (lastDeployedStr == null || lastDeployedStr.isBlank()) {
+        lastDeployedStr = info.path("first_deployed").asString(null);
+      }
+      Instant updated = null;
+      if (lastDeployedStr != null && !lastDeployedStr.isBlank()) {
+        try {
+          updated = Instant.parse(lastDeployedStr);
+        } catch (RuntimeException ignored) {
+        }
+      }
+
+      JsonNode chart = root.path("chart");
+      JsonNode metadata = chart.path("metadata");
+      String chartName = metadata.path("name").asString(null);
+      String chartVersion = metadata.path("version").asString(null);
+
+      JsonNode config = root.path("config");
+      String userValues = null;
+      if (!config.isMissingNode() && !config.isNull()) {
+        userValues = config.isString() ? config.asString() : KubeJson.MAPPER.writeValueAsString(config);
+      }
+
+      JsonNode chartValuesNode = chart.path("values");
+      String chartValues = null;
+      if (!chartValuesNode.isMissingNode() && !chartValuesNode.isNull()) {
+        chartValues = chartValuesNode.isString()
+            ? chartValuesNode.asString()
+            : KubeJson.MAPPER.writeValueAsString(chartValuesNode);
+      }
+
+      String manifest = root.path("manifest").asString(null);
+
+      return new DecodedRelease(
+          name,
+          namespace,
+          chartName,
+          chartVersion,
+          revision,
+          status,
+          updated,
+          userValues,
+          chartValues,
+          manifest);
+    } catch (Exception e) {
+      return null;
     }
   }
 
