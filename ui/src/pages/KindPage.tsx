@@ -34,14 +34,44 @@ export function KindPage() {
   }, [kind, effectiveNs, openTab, pushRecent]);
 
   if (!kind) return null;
+
+  const kindTitle =
+    kindInfo?.kindName ??
+    (kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "");
+
   if (isLoading)
-    return <div className="p-4 text-sm text-muted-foreground">Loading…</div>;
+    return (
+      <div className="flex h-full w-full flex-col">
+        <header className="flex items-center gap-2 border-b bg-card px-4 py-2 shrink-0 w-full">
+          <h2 className="font-medium text-sm">{kindTitle}</h2>
+          {effectiveNs && (
+            <span className="text-xs text-muted-foreground">in {effectiveNs}</span>
+          )}
+        </header>
+        <div className="p-4 text-sm text-muted-foreground">Loading…</div>
+      </div>
+    );
   if (error || !model)
     return (
-      <div className="p-4 text-sm text-destructive">
-        Failed to load {kind}.
+      <div className="flex h-full w-full flex-col">
+        <header className="flex items-center gap-2 border-b bg-card px-4 py-2 shrink-0 w-full">
+          <h2 className="font-medium text-sm">{kindTitle}</h2>
+          {effectiveNs && (
+            <span className="text-xs text-muted-foreground">in {effectiveNs}</span>
+          )}
+        </header>
+        <div className="p-4 text-sm text-destructive">
+          Failed to load {kindTitle}.
+        </div>
       </div>
     );
 
-  return <ResourceTable model={model} kind={kind} />;
+  return (
+    <ResourceTable
+      model={model}
+      kind={kind}
+      kindName={kindInfo?.kindName}
+      namespace={effectiveNs}
+    />
+  );
 }

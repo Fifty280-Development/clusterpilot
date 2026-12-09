@@ -74,10 +74,18 @@ function statusClass(display: string) {
 interface Props {
   model: TableModel;
   kind: string;
+  kindName?: string;
+  namespace?: string;
   onRowClick?: (row: Row) => void;
 }
 
-export function ResourceTable({ model, kind, onRowClick }: Props) {
+export function ResourceTable({
+  model,
+  kind,
+  kindName,
+  namespace,
+  onRowClick,
+}: Props) {
   const navigate = useNavigate();
   const context = useShell((s) => s.context);
   const { data: clusters } = useClusters();
@@ -86,6 +94,10 @@ export function ResourceTable({ model, kind, onRowClick }: Props) {
   const hidden = useMemo(() => hiddenByKind[kind] ?? [], [hiddenByKind, kind]);
   const toggleColumn = usePrefs((s) => s.toggleColumn);
   const [filter, setFilter] = useState("");
+
+  const displayName =
+    kindName ??
+    (kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "");
 
   const columnVisibility = useMemo(
     () => Object.fromEntries(hidden.map((k) => [k, false])),
@@ -131,40 +143,52 @@ export function ResourceTable({ model, kind, onRowClick }: Props) {
   });
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2 border-b bg-card px-4 py-2 shrink-0">
-        <Input
-          className="h-7 w-64"
-          placeholder="Filter…"
-          value={filter}
-          aria-label="filter rows"
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        <span className="text-xs text-muted-foreground">
-          {table.getFilteredRowModel().rows.length} items
-        </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="ml-auto">
-              Columns
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
-            {(model.columns ?? []).map((c) => (
-              <DropdownMenuCheckboxItem
-                key={c.key}
-                checked={!hidden.includes(c.key ?? "")}
-                onCheckedChange={() => toggleColumn(kind, c.key ?? "")}
-              >
-                {c.label ?? c.key}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+    <div className="flex h-full w-full flex-col">
+      <header className="flex items-center justify-between border-b bg-card px-4 py-2 shrink-0 w-full">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="font-medium text-sm truncate">
+            {displayName}
+          </h2>
+          {namespace && (
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
+              in {namespace}
+            </span>
+          )}
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {table.getFilteredRowModel().rows.length} items
+          </span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Input
+            className="h-7 w-64"
+            placeholder="Filter…"
+            value={filter}
+            aria-label="filter rows"
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                Columns
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
+              {(model.columns ?? []).map((c) => (
+                <DropdownMenuCheckboxItem
+                  key={c.key}
+                  checked={!hidden.includes(c.key ?? "")}
+                  onCheckedChange={() => toggleColumn(kind, c.key ?? "")}
+                >
+                  {c.label ?? c.key}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <Table>
+      <div className="min-h-0 flex-1 overflow-auto w-full">
+        <Table className="w-full min-w-full">
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id} className="hover:bg-transparent">
@@ -186,6 +210,7 @@ export function ResourceTable({ model, kind, onRowClick }: Props) {
                     </span>
                   </TableHead>
                 ))}
+                {context && <TableHead className="w-8" />}
               </TableRow>
             ))}
           </TableHeader>
