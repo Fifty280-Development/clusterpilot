@@ -96,7 +96,7 @@ export function HelmPage() {
 
   return (
     <div className="flex h-full flex-col overflow-auto">
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-sm font-medium">
+      <header className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-2 text-sm font-medium shrink-0">
         <span>Helm releases</span>
         {namespace && (
           <span className="text-xs font-normal text-muted-foreground">
@@ -167,7 +167,7 @@ export function HelmPage() {
             {op.progress ? ` — ${op.progress}` : ""}
           </span>
         )}
-      </div>
+      </header>
 
       {isError && (
         <div className="m-4 flex items-center justify-between rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
@@ -310,83 +310,87 @@ export function HelmDetailPage() {
   const r = d.release;
 
   return (
-    <div className="h-full overflow-auto p-4 text-sm">
-      <div className="flex items-center gap-2">
-        <Link to="/helm" className="text-xs text-sky-400 hover:underline">
-          &larr; Releases
-        </Link>
-        <h2 className="font-medium">
-          {r?.namespace}/{r?.name} — {r?.chart}-{r?.chartVersion}
-        </h2>
-        {availability && !availability.available && (
-          <span
-            className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-500"
-            title="Helm binary not resolved on server — upgrade/rollback disabled"
-          >
-            Read-only
-          </span>
+    <div className="flex h-full flex-col overflow-auto text-sm">
+      <header className="flex items-center justify-between border-b bg-card px-4 py-2 shrink-0">
+        <div className="flex items-center gap-2">
+          <Link to="/helm" className="text-xs text-sky-400 hover:underline">
+            &larr; Releases
+          </Link>
+          <h2 className="font-medium">
+            {r?.namespace}/{r?.name} — {r?.chart}-{r?.chartVersion}
+          </h2>
+          {availability && !availability.available && (
+            <span
+              className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-500"
+              title="Helm binary not resolved on server — upgrade/rollback disabled"
+            >
+              Read-only
+            </span>
+          )}
+        </div>
+      </header>
+      <div className="flex-1 overflow-auto p-4">
+        {op && (
+          <p className="mb-2 text-xs text-muted-foreground" data-testid="op-status">
+            op {op.op}: {op.state}
+            {op.progress ? ` — ${op.progress}` : ""}
+          </p>
         )}
+        <div className="mb-3 flex flex-wrap gap-2">
+          <Input
+            value={upgradeChart}
+            onChange={(e) => setUpgradeChart(e.target.value)}
+            placeholder="chart (upgrade)"
+            className="h-7 w-36"
+            aria-label="upgrade chart"
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!isHelmCliAvailable}
+            title={!isHelmCliAvailable ? "Helm CLI unavailable on server" : undefined}
+            onClick={() =>
+              doOp("upgrade", {
+                name,
+                namespace,
+                chart: upgradeChart || r?.chart,
+              })
+            }
+          >
+            Upgrade
+          </Button>
+          <Input
+            value={revision}
+            onChange={(e) => setRevision(e.target.value)}
+            placeholder="revision"
+            className="h-7 w-24"
+            aria-label="revision"
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!revision || !isHelmCliAvailable}
+            title={!isHelmCliAvailable ? "Helm CLI unavailable on server" : undefined}
+            onClick={() =>
+              doOp("rollback", {
+                name,
+                namespace,
+                revision: Number(revision),
+              })
+            }
+          >
+            Rollback
+          </Button>
+        </div>
+        <h3 className="mt-3 font-medium">History</h3>
+        {(d.history ?? []).map((h) => (
+          <p key={h.revision} className="text-xs">
+            r{h.revision} — {h.status} — {h.updated}
+          </p>
+        ))}
+        <h3 className="mt-3 font-medium">Values</h3>
+        <pre className="text-xs">{d.values ?? "—"}</pre>
       </div>
-      {op && (
-        <p className="mt-1 text-xs text-muted-foreground" data-testid="op-status">
-          op {op.op}: {op.state}
-          {op.progress ? ` — ${op.progress}` : ""}
-        </p>
-      )}
-      <div className="my-2 flex flex-wrap gap-2">
-        <Input
-          value={upgradeChart}
-          onChange={(e) => setUpgradeChart(e.target.value)}
-          placeholder="chart (upgrade)"
-          className="h-7 w-36"
-          aria-label="upgrade chart"
-        />
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!isHelmCliAvailable}
-          title={!isHelmCliAvailable ? "Helm CLI unavailable on server" : undefined}
-          onClick={() =>
-            doOp("upgrade", {
-              name,
-              namespace,
-              chart: upgradeChart || r?.chart,
-            })
-          }
-        >
-          Upgrade
-        </Button>
-        <Input
-          value={revision}
-          onChange={(e) => setRevision(e.target.value)}
-          placeholder="revision"
-          className="h-7 w-24"
-          aria-label="revision"
-        />
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!revision || !isHelmCliAvailable}
-          title={!isHelmCliAvailable ? "Helm CLI unavailable on server" : undefined}
-          onClick={() =>
-            doOp("rollback", {
-              name,
-              namespace,
-              revision: Number(revision),
-            })
-          }
-        >
-          Rollback
-        </Button>
-      </div>
-      <h3 className="mt-3 font-medium">History</h3>
-      {(d.history ?? []).map((h) => (
-        <p key={h.revision} className="text-xs">
-          r{h.revision} — {h.status} — {h.updated}
-        </p>
-      ))}
-      <h3 className="mt-3 font-medium">Values</h3>
-      <pre className="text-xs">{d.values ?? "—"}</pre>
     </div>
   );
 }

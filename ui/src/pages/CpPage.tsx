@@ -44,40 +44,44 @@ export function CpPage() {
   };
 
   return (
-    <div className="h-full overflow-auto p-4 text-sm">
-      <h2 className="font-medium">Copy files — {namespace}/{name}</h2>
-      <div className="my-3 flex items-center gap-2">
-        <Input
-          value={remotePath}
-          onChange={(e) => setRemotePath(e.target.value)}
-          placeholder="remote path"
-          className="h-7 w-64"
-          aria-label="remote path"
-        />
-        <Input
-          value={container}
-          onChange={(e) => setContainer(e.target.value)}
-          placeholder="container"
-          className="h-7 w-40"
-          aria-label="container"
-        />
-        <Button size="sm" variant="outline" onClick={download}>
-          Download tar
-        </Button>
-        <label className="text-xs">
-          <input
-            type="file"
-            accept=".tar"
-            className="hidden"
-            aria-label="upload tar"
-            onChange={(e) => upload(e.target.files?.[0])}
+    <div className="flex h-full flex-col overflow-auto text-sm">
+      <header className="border-b bg-card px-4 py-2 shrink-0">
+        <h2 className="font-medium">Copy files — {namespace}/{name}</h2>
+      </header>
+      <div className="flex-1 overflow-auto p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <Input
+            value={remotePath}
+            onChange={(e) => setRemotePath(e.target.value)}
+            placeholder="remote path"
+            className="h-7 w-64"
+            aria-label="remote path"
           />
-          <Button size="sm" variant="outline" asChild>
-            <span>Upload tar…</span>
+          <Input
+            value={container}
+            onChange={(e) => setContainer(e.target.value)}
+            placeholder="container"
+            className="h-7 w-40"
+            aria-label="container"
+          />
+          <Button size="sm" variant="outline" onClick={download}>
+            Download tar
           </Button>
-        </label>
+          <label className="text-xs">
+            <input
+              type="file"
+              accept=".tar"
+              className="hidden"
+              aria-label="upload tar"
+              onChange={(e) => upload(e.target.files?.[0])}
+            />
+            <Button size="sm" variant="outline" asChild>
+              <span>Upload tar…</span>
+            </Button>
+          </label>
+        </div>
+        {status && <p className="text-xs text-muted-foreground">{status}</p>}
       </div>
-      {status && <p className="text-xs text-muted-foreground">{status}</p>}
     </div>
   );
 }

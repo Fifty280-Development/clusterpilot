@@ -253,6 +253,42 @@ describe("NamespacesPage", () => {
     await userEvent.click(screen.getByText("apps"));
     expect(useShell.getState().namespace).toBe("apps");
   });
+
+  it("sorts rows when clicking column headers", async () => {
+    stubFetch({
+      "/namespaces/table": { rows: [{ name: "default" }, { name: "apps" }] },
+      "/namespaces/overview": [
+        {
+          name: "apps",
+          status: "Active",
+          health: { failingPods: 5, warningEvents: 1, recentRestarts: 1 },
+          counts: { services: 4, ingresses: 1 },
+        },
+        {
+          name: "default",
+          status: "Active",
+          health: { failingPods: 1, warningEvents: 10, recentRestarts: 0 },
+          counts: { services: 1, ingresses: 0 },
+        },
+      ],
+    });
+    renderAt(<NamespacesPage />, "/namespaces", "/namespaces");
+    await screen.findByText("apps");
+
+    await userEvent.click(
+      screen.getByRole("columnheader", { name: /failing pods/i }),
+    );
+    let rows = screen.getAllByRole("row");
+    expect(within(rows[1]!).getByText("default")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("apps")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("columnheader", { name: /failing pods/i }),
+    );
+    rows = screen.getAllByRole("row");
+    expect(within(rows[1]!).getByText("apps")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("default")).toBeInTheDocument();
+  });
 });
 
 describe("KubeconfigsPage", () => {
